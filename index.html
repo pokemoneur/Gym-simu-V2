@@ -291,6 +291,37 @@ body:has(.game-command){background:#0b1220;color:#e8eef8;--panel:#111c2c;--bg:#0
 @media(max-width:900px){.game-command .command-controls{grid-template-columns:minmax(260px,.9fr) minmax(0,1.1fr);gap:9px}.game-command .command-standing-top .standing{padding:11px}.game-command .command-dock .gs-dock-content{padding:9px;max-height:450px}.game-command .gs-scene{height:700px;min-height:700px}.game-command .gs-tabs{top:170px;left:12px}}
 @media(max-width:640px){.game-command .command-controls{grid-template-columns:1fr;gap:9px;margin-bottom:10px}.game-command .command-standing-top .standing{padding:10px}.game-command .command-standing-top .standing .ladder span{padding:4px 1px}.game-command .command-dock .gs-dock-content{max-height:360px}.game-command .command-dock .gs-dock-content .choice button{min-height:48px;padding:7px;font-size:.72rem}.game-command .command-dock .gs-dock-content .choice button small{font-size:.64rem;line-height:1.2}.game-command .command-dock .gs-dock-content .roster{grid-template-columns:1fr}.game-command .gs-scene{height:700px;min-height:700px}.game-command .gs-tabs{top:192px;left:10px;right:10px;bottom:auto;width:auto}.game-command .gs-tabs button{flex:1;padding:8px 5px;text-align:center;font-size:.68rem}.game-command .command-lower{grid-template-columns:1fr;gap:10px}}
 </style>
+<style id="battle-anime-layout">
+/* Give the trainer and both battlers a stronger anime-style stage presence. */
+.command-identity{min-width:250px;padding:12px 16px;gap:14px}
+.command-identity img{width:54px;height:72px}
+.command-identity small,.command-identity span{font-size:.68rem}
+.command-identity b{font-size:1.04rem}
+.scene .fm{width:clamp(195px,26vw,320px);padding:clamp(9px,1vw,14px)}
+.scene .fm .n{font-size:clamp(.78rem,1vw,.94rem)}
+.scene .fm .lv{font-size:.8rem}
+.scene .fm .hpw{height:9px}
+/* Opponent trainer stands on the far sideline behind the battle positions. */
+.scene .trainer-sprite.o{top:27%;right:4%;bottom:auto;width:clamp(72px,8vw,108px);height:clamp(100px,11vw,148px);z-index:2;transform:scale(.9);transform-origin:center bottom;filter:drop-shadow(0 8px 8px #0009)}
+.scene .trainer-sprite.o img,.scene .trainer-sprite.o .sprimg{width:100%;height:100%;object-fit:contain}
+/* Both Pokémon are modestly larger and shifted inward toward the center of the court. */
+.scene .sp{width:clamp(86px,9vw,124px);height:clamp(86px,9vw,124px);z-index:4}
+.scene .sp.o{top:54%;right:30%;left:auto;bottom:auto;transform:translateY(-50%)}
+.scene .sp.p{left:25%;bottom:8%;top:auto;right:auto}
+.scene .sp.d0.o{top:48%;right:31%;left:auto;bottom:auto}
+.scene .sp.d1.o{top:59%;right:17%;left:auto;bottom:auto}
+.scene .sp.d0.p{left:16%;bottom:15%;top:auto;right:auto}
+.scene .sp.d1.p{left:32%;bottom:6%;top:auto;right:auto}
+@media(max-width:700px){
+ .command-identity{min-width:0;padding:7px 9px;gap:8px}.command-identity img{width:40px;height:54px}
+ .scene .fm{width:min(43vw,220px);padding:6px 8px}.scene .fm .n{font-size:.72rem}.scene .fm .lv,.scene .fm .hpt{font-size:.65rem}
+ .scene .trainer-sprite.o{top:30%;right:3%;bottom:auto;width:clamp(50px,13vw,68px);height:clamp(74px,18vw,96px);transform:scale(.9)}
+ .scene .sp{width:clamp(70px,17vw,98px);height:clamp(70px,17vw,98px)}
+ .scene .sp.o{top:54%;right:27%}.scene .sp.p{left:21%;bottom:8%}
+ .scene .sp.d0.o{top:48%;right:30%}.scene .sp.d1.o{top:59%;right:12%}
+ .scene .sp.d0.p{left:11%;bottom:15%}.scene .sp.d1.p{left:31%;bottom:5%}
+}
+</style>
 </head>
 <body><div id="app"></div><dialog id="dlg" class="game-dialog"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
