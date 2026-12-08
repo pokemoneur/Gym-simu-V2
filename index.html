@@ -363,6 +363,36 @@ body:has(.game-command){background:#0b1220;color:#e8eef8;--panel:#111c2c;--bg:#0
 @media(max-width:900px){.game-command .command-controls{grid-template-columns:minmax(0,1fr) minmax(260px,.9fr)}.game-command .command-profile{grid-template-columns:100px minmax(0,1fr);gap:12px}.game-command .command-profile-photo{grid-row:span 2;height:125px}.game-command .command-profile-facts{grid-column:2;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){#dlg:has(.trainer-intro){width:calc(100vw - 14px);max-height:94dvh;padding:7px}#dlg .trainer-intro{padding:12px;border-radius:14px}#dlg .trainer-intro-head{font-size:.62rem}#dlg .trainer-intro-head b{max-width:100%;font-size:.72rem}#dlg .trainer-intro-stage{height:170px;margin:9px 0 7px;padding:0 5px;gap:6px}#dlg .trainer-intro-side .tr{height:calc(100% - 30px)}#dlg .trainer-intro-side img{max-width:100%;max-height:118px}#dlg .trainer-intro-vs{font-size:1rem;margin-bottom:8px}#dlg .trainer-intro-line{font-size:.84rem;padding:9px 10px;min-height:2.7em}#dlg .trainer-intro .form-row{flex-direction:row;justify-content:flex-end}#dlg .trainer-intro .form-row button{width:auto}#dlg.tournament-dialog{width:calc(100vw - 12px);height:94dvh;max-height:94dvh;padding:10px}#dlg.tournament-dialog h2{font-size:1.1rem}.tournament-bracket{gap:4px}.tournament-round{gap:4px}.tournament-round>small{font-size:.49rem}.tournament-match{font-size:.52rem;padding:3px}.game-command .command-controls{grid-template-columns:1fr}.game-command .command-profile{grid-template-columns:76px minmax(0,1fr);gap:9px;min-height:0;padding:10px 12px;margin-bottom:10px}.game-command .command-profile-photo{height:100px;grid-row:span 2}.game-command .command-profile-photo img{max-width:76px}.game-command .command-profile-copy h2{font-size:1.1rem}.game-command .command-profile-copy p{font-size:.75rem}.game-command .command-profile-facts{grid-column:2;gap:5px}.game-command .command-profile-facts>div{padding:6px 7px}.game-command .command-profile-facts small{font-size:.49rem}.game-command .command-profile-facts b{font-size:.72rem}}
 +</style>
+<style id="command-controls-column-order">
+/* Keep standings beside the arena controls, with actions and roster on the right. */
+@media(min-width:641px){
+ .game-command .command-controls{grid-template-columns:minmax(0,.92fr) minmax(330px,1.08fr)}
+ .game-command .command-standing-top{grid-column:1;grid-row:1}
+ .game-command .command-actions-top{grid-column:2;grid-row:1}
+}
+@media(max-width:640px){
+ .game-command .command-controls{grid-template-columns:minmax(0,1fr)}
+ .game-command .command-standing-top{grid-column:1;grid-row:1}
+ .game-command .command-actions-top{grid-column:1;grid-row:2}
+}
+/* Give the official trainer card more room below the controls. */
+.game-command .command-profile{min-height:194px;padding:20px 24px;gap:22px}
+.game-command .command-profile-photo{height:154px}
+.game-command .command-profile-photo img{max-width:128px}
+.game-command .command-profile-facts{gap:10px}
+.game-command .command-profile-facts>div{padding:11px 13px}
+@media(max-width:900px){
+ .game-command .command-profile{min-height:182px;padding:16px;gap:14px}
+ .game-command .command-profile-photo{height:142px}
+ .game-command .command-profile-photo img{max-width:108px}
+}
+@media(max-width:640px){
+ .game-command .command-profile{min-height:0;padding:13px 14px;gap:10px}
+ .game-command .command-profile-photo{height:118px}
+ .game-command .command-profile-photo img{max-width:88px}
+ .game-command .command-profile-facts>div{padding:8px}
+}
+</style>
 </head>
 <body><div id="app"></div><dialog id="dlg" class="game-dialog"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
