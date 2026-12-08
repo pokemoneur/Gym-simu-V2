@@ -188,7 +188,10 @@ dialog.game-dialog[data-context="shop"] .form-row:has(.shop-item-row) button:hov
 #dlg .fm .ab{display:block;min-height:1.25em;margin:0 4px 3px;color:#bdd4ec;font-size:.66rem;line-height:1.2;text-align:center;overflow-wrap:anywhere}
 
 </style>
-</head>
+<style id="battle-reference-positioning">
+/* Battle positions matched to the user-marked arena reference */
+dialog.game-dialog:has(.scene){width:min(1480px,99vw);height:97dvh;max-height:97dvh;padding:8px;overflow:hidden}dialog.game-dialog:has(.scene)>.scene{height:100%;max-height:calc(97dvh - 16px);grid-template-rows:minmax(0,1fr) auto auto;gap:7px}.scene .arena{width:100%;height:auto;min-height:0;max-height:100%;aspect-ratio:16/9;background-size:cover;background-position:center}.scene .trainer-sprite.o{top:12%;right:8%;width:76px;height:104px;z-index:4}.scene .trainer-sprite.o img{width:68px;height:96px}.scene .sp{width:clamp(74px,8vw,108px);height:clamp(74px,8vw,108px)}.scene .sp .sprimg{width:100%;height:100%;object-fit:contain}.scene .sp.o{top:56%;right:30%;transform:translateY(-50%);z-index:3}.scene .sp.p{bottom:11%;left:23%;z-index:3}.scene .sp.d0.o{top:52%;right:31%}.scene .sp.d1.o{top:59%;right:18%}.scene .sp.d0.p{bottom:16%;left:18%}.scene .sp.d1.p{bottom:8%;left:32%}.scene .fm.o{left:10px;top:10px}.scene .fm.p{right:10px;bottom:10px}@media(max-width:700px){dialog.game-dialog:has(.scene){width:99vw;height:97dvh;max-height:97dvh;padding:6px}dialog.game-dialog:has(.scene)>.scene{max-height:calc(97dvh - 12px)}.scene .arena{aspect-ratio:auto}.scene .trainer-sprite.o{top:14%;right:5%;width:54px;height:78px}.scene .trainer-sprite.o img{width:50px;height:72px}.scene .sp{width:clamp(66px,16vw,92px);height:clamp(66px,16vw,92px)}.scene .sp.o{top:55%;right:26%}.scene .sp.p{bottom:12%;left:18%}.scene .sp.d0.o{top:51%;right:29%}.scene .sp.d1.o{top:60%;right:12%}.scene .sp.d0.p{bottom:17%;left:12%}.scene .sp.d1.p{bottom:7%;left:33%}}
+</style></head>
 <body><div id="app"></div><dialog id="dlg" class="game-dialog"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -1182,7 +1185,7 @@ function sim(mons,opp,tr){const P=mons.map(m=>{const x=E.normalize(toE(m));x.ite
  ev.push({t:'end',w});return{ev,P,O,winner:w==='p'?'player':'opponent',turns:t}}
 /* ---- animated playback ---- */
 let play=async(r,meta)=>{const d=$('#dlg');let sp=1,skip=false;const fm=s=>`<div class="fm ${s}"><div class="nm"><span class="n"></span><span class="lv"></span></div><small class="ab"></small><div class="hpw"><i></i></div><small class="hpt"></small></div>`;
- d.innerHTML=`<div class="scene"><div class="arena" ${arenaBg()}>${fm('o')}<div class="trainer-sprite o">${meta.tr?trSpr(meta.tr):''}</div><div class="sp o"></div>${fm('p')}<div class="trainer-sprite p">${avatarBattleSpr()}</div><div class="sp p"></div></div><div class="msg"></div><div class="form-row ctl"><button data-k="1" class="subtle">1×</button><button data-k="2" class="subtle">2×</button><button data-k="4" class="subtle">4×</button><button data-k="s" class="subtle">Skip ▶▶</button></div></div>`;d.showModal();
+ d.innerHTML=`<div class="scene"><div class="arena" ${arenaBg()}>${fm('o')}<div class="trainer-sprite o">${meta.tr?trSpr(meta.tr):''}</div><div class="sp o"></div>${fm('p')}<div class="sp p"></div></div><div class="msg"></div><div class="form-row ctl"><button data-k="1" class="subtle">1×</button><button data-k="2" class="subtle">2×</button><button data-k="4" class="subtle">4×</button><button data-k="s" class="subtle">Skip ▶▶</button></div></div>`;d.showModal();
  d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(b.dataset.k==='s')skip=true;else sp=+b.dataset.k});
  const q=s=>d.querySelector(s),msg=q('.msg'),z=ms=>skip?Promise.resolve():new Promise(x=>setTimeout(x,ms/sp));
  const say=async t=>{if(skip){msg.textContent=t;return}msg.textContent='';for(const c of t){msg.textContent+=c;await z(16)}await z(420)};
@@ -1221,7 +1224,7 @@ async function heal(ms,when){const need=when==='post'?ms.some(m=>m.hp<m.maxHp||m
  if(r.v){adj(-50,'Recovery');ms.forEach(m=>{m.hp=m.maxHp;m.fatigue='Low'});save()}}
 async function manual(mons,opp,tr){const d=$('#dlg'),P=mons.map(m=>E.normalize(toE(m))),O=opp.map((m,i)=>{const x=E.normalize(m);x.megaStone=m.megaStone;return x}),ev=[],sk=SKL[S.diff];let enemyMegaUsed=false,cur=Math.max(0,P.findIndex(m=>m.hp>0)),oi=0,t=0,megaUsed=false;
  const fm=s=>`<div class="fm ${s}"><div class="nm"><span class="n"></span><span class="lv"></span></div><small class="ab"></small><div class="hpw"><i></i></div><small class="hpt"></small></div>`;
- d.innerHTML=`<div class="scene"><div class="arena" ${arenaBg()}>${fm('o')}<div class="trainer-sprite o">${tr?trSpr(tr):''}</div><div class="sp o"></div>${fm('p')}<div class="trainer-sprite p">${avatarBattleSpr()}</div><div class="sp p"></div></div><div class="msg"></div><div class="form-row ctl"></div></div>`;d.showModal();
+ d.innerHTML=`<div class="scene"><div class="arena" ${arenaBg()}>${fm('o')}<div class="trainer-sprite o">${tr?trSpr(tr):''}</div><div class="sp o"></div>${fm('p')}<div class="sp p"></div></div><div class="msg"></div><div class="form-row ctl"></div></div>`;d.showModal();
  const q=s=>d.querySelector(s),msg=q('.msg'),z=ms=>new Promise(x=>setTimeout(x,ms));
  const say=async x=>{msg.textContent='';for(const c of x){msg.textContent+=c;await z(14)}await z(380)};
  const anim=(el,c)=>{el.classList.remove('faint','enter','shake','lungep','lungeo',c);void el.offsetWidth;el.classList.add(c)};
@@ -4958,7 +4961,7 @@ const fr=a=>a.reduce((s,m)=>s+m.hp,0)/a.reduce((s,m)=>s+m.maxHp,0);
 const w=!al(P).length?'o':!al(O).length?'p':(fr(P)>=fr(O)?'p':'o');ev.push({t:'end',w});return{ev,P,O,winner:w==='p'?'player':'opponent',turns:t}}
 let playD=async(r,meta)=>{const d=$('#dlg');let sp=1,skip=false;
 const fm=(s,i)=>`<div class="fm ${s} d${i}"><div class="nm"><span class="n"></span><span class="lv"></span></div><small class="ab"></small><div class="hpw"><i></i></div><small class="hpt"></small></div>`;
-d.innerHTML=`<div class="scene"><div class="arena" ${arenaBg()}>${fm('o',0)}${fm('o',1)}<div class="trainer-sprite o">${meta.tr?trSpr(meta.tr):''}</div><div class="sp o d0"></div><div class="sp o d1"></div>${fm('p',0)}${fm('p',1)}<div class="trainer-sprite p">${avatarBattleSpr()}</div><div class="sp p d0"></div><div class="sp p d1"></div></div><div class="msg"></div><div class="form-row ctl"><button data-k="1" class="subtle">1×</button><button data-k="2" class="subtle">2×</button><button data-k="4" class="subtle">4×</button><button data-k="s" class="subtle">Skip ▶▶</button></div></div>`;d.showModal();
+d.innerHTML=`<div class="scene"><div class="arena" ${arenaBg()}>${fm('o',0)}${fm('o',1)}<div class="trainer-sprite o">${meta.tr?trSpr(meta.tr):''}</div><div class="sp o d0"></div><div class="sp o d1"></div>${fm('p',0)}${fm('p',1)}<div class="sp p d0"></div><div class="sp p d1"></div></div><div class="msg"></div><div class="form-row ctl"><button data-k="1" class="subtle">1×</button><button data-k="2" class="subtle">2×</button><button data-k="4" class="subtle">4×</button><button data-k="s" class="subtle">Skip ▶▶</button></div></div>`;d.showModal();
 d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(b.dataset.k==='s')skip=true;else sp=+b.dataset.k});
 const msg=d.querySelector('.msg'),F=(s,i)=>d.querySelector(`.fm.${s}.d${i}`),SP=(s,i)=>d.querySelector(`.sp.${s}.d${i}`),z=ms=>skip?Promise.resolve():new Promise(x=>setTimeout(x,ms/sp));
 const say=async t=>{if(skip){msg.textContent=t;return}msg.textContent='';for(const c of t){msg.textContent+=c;await z(16)}await z(420)};
