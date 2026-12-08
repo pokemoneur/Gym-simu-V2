@@ -10,4 +10,4 @@ This game is separate from Remind-er.
 
 ## GymSimu V2 Ground gym views
 
-Ground-type gyms now have three room views in the standard dashboard: a decorated entrance view, an overhead room editor, and a battle presentation. Real battles use the dedicated indoor arena. The editor lets you choose floor and wall finishes, adjust lighting, and reposition decorations while keeping the room dimensions and central battlefield fixed. Room choices are stored in the save. Other gym types continue to use the standard dashboard without these Ground gym controls.
+Ground-type gyms use the supplied three-view reference: the entrance image is the resting gym page, the overhead image opens the early layout editor, and the angled battle image is used during official Gym battles only. Menus, actions, and stats remain in the standard dashboard. The layout editor stores finish and lighting preferences; its full placement tools are planned for a later iteration. Other gym types keep the standard dashboard without these Ground gym views.
