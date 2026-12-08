@@ -191,6 +191,39 @@ dialog.game-dialog[data-context="shop"] .form-row:has(.shop-item-row) button:hov
 <style id="battle-reference-positioning">
 /* Battle positions matched to the user-marked arena reference */
 dialog.game-dialog:has(.scene){width:min(1480px,99vw);height:97dvh;max-height:97dvh;padding:8px;overflow:hidden}dialog.game-dialog:has(.scene)>.scene{height:100%;max-height:calc(97dvh - 16px);grid-template-rows:minmax(0,1fr) auto auto;gap:7px}.scene .arena{width:100%;height:auto;min-height:0;max-height:100%;aspect-ratio:16/9;background-size:cover;background-position:center}.scene .trainer-sprite.o{top:12%;right:8%;width:76px;height:104px;z-index:4}.scene .trainer-sprite.o img{width:68px;height:96px}.scene .sp{width:clamp(74px,8vw,108px);height:clamp(74px,8vw,108px)}.scene .sp .sprimg{width:100%;height:100%;object-fit:contain}.scene .sp.o{top:56%;right:30%;transform:translateY(-50%);z-index:3}.scene .sp.p{bottom:11%;left:23%;z-index:3}.scene .sp.d0.o{top:52%;right:31%}.scene .sp.d1.o{top:59%;right:18%}.scene .sp.d0.p{bottom:16%;left:18%}.scene .sp.d1.p{bottom:8%;left:32%}.scene .fm.o{left:10px;top:10px}.scene .fm.p{right:10px;bottom:10px}@media(max-width:700px){dialog.game-dialog:has(.scene){width:99vw;height:97dvh;max-height:97dvh;padding:6px}dialog.game-dialog:has(.scene)>.scene{max-height:calc(97dvh - 12px)}.scene .arena{aspect-ratio:auto}.scene .trainer-sprite.o{top:14%;right:5%;width:54px;height:78px}.scene .trainer-sprite.o img{width:50px;height:72px}.scene .sp{width:clamp(66px,16vw,92px);height:clamp(66px,16vw,92px)}.scene .sp.o{top:55%;right:26%}.scene .sp.p{bottom:12%;left:18%}.scene .sp.d0.o{top:51%;right:29%}.scene .sp.d1.o{top:60%;right:12%}.scene .sp.d0.p{bottom:17%;left:12%}.scene .sp.d1.p{bottom:7%;left:33%}}
+</style><style id="battle-complete-layout">
+/* Battle stage redesigned as one responsive composition: arena first, compact HUD, no scroll. */
+dialog.game-dialog:has(.scene){box-sizing:border-box;width:min(1680px,99vw);height:98dvh;max-height:98dvh;padding:clamp(6px,.8vw,12px);overflow:hidden;border-radius:18px}
+dialog.game-dialog:has(.scene)>.scene{box-sizing:border-box;width:100%;height:100%;max-height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:clamp(5px,.7vw,10px);overflow:hidden}
+dialog.game-dialog:has(.scene)>.scene>.arena{position:relative;width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto;overflow:hidden;border-radius:14px;background-size:cover;background-position:center 55%;isolation:isolate}
+/* Status cards sit in opposite upper corners; the field remains open in the middle. */
+.scene .fm{z-index:6;box-sizing:border-box;width:clamp(175px,24vw,300px);min-width:0;padding:clamp(7px,.8vw,12px)}
+.scene .fm.o{top:clamp(9px,1.3vw,18px);left:clamp(9px,1.3vw,18px);right:auto;bottom:auto}
+.scene .fm.p{top:clamp(9px,1.3vw,18px);right:clamp(9px,1.3vw,18px);left:auto;bottom:auto}
+.scene .fm .ab{margin:3px 4px 2px;font-size:clamp(9px,.72vw,11px)}.scene .fm .hpw{margin-top:5px}
+/* Opponent is at the far sideline; the player's trainer sprite stays hidden. */
+.scene .trainer-sprite.o{top:auto;right:4.5%;bottom:22%;width:clamp(52px,6.2vw,82px);height:clamp(72px,8.4vw,112px);z-index:4}
+.scene .trainer-sprite.o img,.scene .trainer-sprite.o .sprimg{width:100%;height:100%;object-fit:contain}.scene .trainer-sprite.p{display:none!important}
+/* Pokémon are smaller and grounded on opposite sides of the visible court. */
+.scene .sp{z-index:4;width:clamp(76px,8vw,112px);height:clamp(76px,8vw,112px)}
+.scene .sp .sprimg{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;transform:none}
+.scene .sp.o{top:55%;right:25%;left:auto;bottom:auto;transform:translateY(-50%)}.scene .sp.p{left:22%;bottom:9%;top:auto;right:auto}
+/* Double battles use compact formations that stay clear of both HUD cards. */
+.scene .sp.d0.o{top:49%;right:29%;left:auto;bottom:auto}.scene .sp.d1.o{top:61%;right:15%;left:auto;bottom:auto}
+.scene .sp.d0.p{left:14%;bottom:17%;top:auto;right:auto}.scene .sp.d1.p{left:29%;bottom:6%;top:auto;right:auto}
+.scene .fm.d0.o{top:clamp(9px,1.3vw,18px);left:clamp(9px,1.3vw,18px)}.scene .fm.d1.o{top:clamp(92px,8vw,116px);left:clamp(9px,1.3vw,18px)}
+.scene .fm.d0.p{top:clamp(9px,1.3vw,18px);right:clamp(9px,1.3vw,18px);bottom:auto;left:auto}.scene .fm.d1.p{top:clamp(92px,8vw,116px);right:clamp(9px,1.3vw,18px);bottom:auto;left:auto}
+.scene .msg{box-sizing:border-box;min-height:2.4em;max-height:3.3em;margin:0;padding:7px 12px;overflow:hidden;line-height:1.35}
+.scene .ctl{display:flex;flex-wrap:nowrap;justify-content:center;gap:8px;margin:0;padding:0;overflow:hidden}.scene .ctl button{flex:0 1 auto;min-height:38px;padding:7px 16px;white-space:nowrap}
+@media(max-width:700px){
+ dialog.game-dialog:has(.scene){width:100vw;height:100dvh;max-height:100dvh;padding:5px;border-radius:10px}.scene .arena{background-position:center center}
+ .scene .fm{width:min(42vw,210px);padding:6px 7px;border-radius:10px}.scene .fm .n{font-size:.72rem}.scene .fm .lv,.scene .fm .hpt{font-size:.65rem}
+ .scene .fm.d1.o,.scene .fm.d1.p{top:80px}.scene .trainer-sprite.o{right:3%;bottom:19%;width:48px;height:68px}
+ .scene .sp{width:clamp(62px,15vw,86px);height:clamp(62px,15vw,86px)}.scene .sp.o{top:55%;right:23%}.scene .sp.p{left:17%;bottom:8%}
+ .scene .sp.d0.o{top:49%;right:28%}.scene .sp.d1.o{top:61%;right:10%}.scene .sp.d0.p{left:9%;bottom:16%}.scene .sp.d1.p{left:28%;bottom:5%}
+ .scene .msg{font-size:.82rem;min-height:2.2em;max-height:2.8em;padding:6px 8px}.scene .ctl{gap:5px}.scene .ctl button{min-height:35px;padding:6px 10px;font-size:.8rem}
+}
+@media(max-height:520px) and (orientation:landscape){dialog.game-dialog:has(.scene){height:100dvh;max-height:100dvh}.scene .fm{padding:5px 7px}.scene .fm .ab{display:none}.scene .trainer-sprite.o{height:58px}.scene .sp{width:64px;height:64px}.scene .msg{min-height:1.8em;max-height:2.2em;padding:4px 8px}.scene .ctl button{min-height:30px;padding:4px 10px}}
 </style></head>
 <body><div id="app"></div><dialog id="dlg" class="game-dialog"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
