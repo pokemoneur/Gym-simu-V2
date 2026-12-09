@@ -40,29 +40,52 @@ function screenTexture() {
   return texture;
 }
 
+function floorReflectionTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const glow = ctx.createLinearGradient(0, 0, 128, 0);
+  glow.addColorStop(0, 'rgba(255,214,164,0)');
+  glow.addColorStop(0.28, 'rgba(255,214,164,.12)');
+  glow.addColorStop(0.47, 'rgba(255,246,224,.55)');
+  glow.addColorStop(0.54, 'rgba(255,255,255,.62)');
+  glow.addColorStop(0.72, 'rgba(255,214,164,.16)');
+  glow.addColorStop(1, 'rgba(255,214,164,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, 128, 512);
+  const fade = ctx.createLinearGradient(0, 0, 0, 512);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(0.18, 'rgba(0,0,0,.8)');
+  fade.addColorStop(0.82, 'rgba(0,0,0,.8)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = fade; ctx.fillRect(0, 0, 128, 512);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function buildWorld() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#161d2a');
   scene.fog = new THREE.Fog('#161d2a', 25, 55);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 90);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.24;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'gym-three-canvas';
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
-  scene.add(new THREE.HemisphereLight('#edf3ff', '#555064', 2.1));
-  const key = new THREE.DirectionalLight('#fff0d4', 3.2);
+  scene.add(new THREE.HemisphereLight('#f5f4ff', '#66576a', 2.35));
+  const key = new THREE.DirectionalLight('#fff2df', 3.6);
   key.position.set(-5, 11, 8); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -14; key.shadow.camera.right = 14;
   key.shadow.camera.top = 15; key.shadow.camera.bottom = -15;
   scene.add(key);
-  const fill = new THREE.PointLight('#ff9a64', 45, 28, 2);
+  const fill = new THREE.PointLight('#ffad7d', 52, 32, 2);
   fill.position.set(0, 5.2, -4); scene.add(fill);
 
   const room = new THREE.Group(); scene.add(room);
@@ -70,14 +93,15 @@ function buildWorld() {
   const decor = new THREE.Group(); room.add(decor);
   const roof = new THREE.Group(); room.add(roof);
   const editorPads = new THREE.Group(); room.add(editorPads);
-  const floorMaterial = new THREE.MeshStandardMaterial({ color: '#83818a', roughness: 0.3, metalness: 0.23 });
-  const wallMaterial = new THREE.MeshStandardMaterial({ color: '#414653', roughness: 0.74, metalness: 0.12 });
-  const darkMaterial = new THREE.MeshStandardMaterial({ color: '#242b38', roughness: 0.66, metalness: 0.2 });
-  const redMaterial = new THREE.MeshStandardMaterial({ color: '#c8293a', roughness: 0.36, metalness: 0.18 });
-  const goldMaterial = new THREE.MeshStandardMaterial({ color: '#e8b554', roughness: 0.32, metalness: 0.4 });
-  const courtMaterial = new THREE.MeshStandardMaterial({ color: '#c42636', roughness: 0.25, metalness: 0.16 });
-  const whiteLine = new THREE.MeshStandardMaterial({ color: '#f4e9e9', roughness: 0.26, metalness: 0.12 });
-  const glassMaterial = new THREE.MeshStandardMaterial({ color: '#f7dca4', emissive: '#ffb861', emissiveIntensity: 3.8, roughness: 0.2 });
+  const floorMaterial = new THREE.MeshStandardMaterial({ color: '#aaa6b0', roughness: 0.16, metalness: 0.18 });
+  const wallMaterial = new THREE.MeshStandardMaterial({ color: '#56515f', roughness: 0.66, metalness: 0.12 });
+  const wallWarm = new THREE.MeshStandardMaterial({ color: '#d8cbd0', roughness: 0.58, metalness: 0.035 });
+  const darkMaterial = new THREE.MeshStandardMaterial({ color: '#262532', roughness: 0.42, metalness: 0.28 });
+  const redMaterial = new THREE.MeshStandardMaterial({ color: '#d3283a', roughness: 0.24, metalness: 0.2 });
+  const goldMaterial = new THREE.MeshStandardMaterial({ color: '#f0bd62', roughness: 0.24, metalness: 0.42 });
+  const courtMaterial = new THREE.MeshStandardMaterial({ color: '#d62235', roughness: 0.17, metalness: 0.2 });
+  const whiteLine = new THREE.MeshStandardMaterial({ color: '#fff4f0', roughness: 0.2, metalness: 0.12, emissive: '#3b171b', emissiveIntensity: 0.12 });
+  const glassMaterial = new THREE.MeshStandardMaterial({ color: '#fff2d6', emissive: '#ffc16e', emissiveIntensity: 4.6, roughness: 0.16 });
   const leavesMaterial = new THREE.MeshStandardMaterial({ color: '#287f48', roughness: 0.82 });
   const potMaterial = new THREE.MeshStandardMaterial({ color: '#e1dce0', roughness: 0.34 });
 
@@ -100,10 +124,26 @@ function buildWorld() {
 
   // Reflective tiled room shell and a fixed, raised battle floor.
   box(floorParts, 0, -0.22, 0, 20, 0.42, 22, floorMaterial);
-  const tileLine = new THREE.MeshStandardMaterial({ color: '#aeb0b6', roughness: 0.4, metalness: 0.12 });
-  for (let x = -9; x <= 9; x += 2) box(floorParts, x, 0.002, 0, 0.025, 0.012, 21.7, tileLine, { castShadow: false });
-  for (let z = -10; z <= 10; z += 2) box(floorParts, 0, 0.003, z, 19.7, 0.012, 0.025, tileLine, { castShadow: false });
+  const tileMaterials = ['#b2aeba', '#a8a6b1', '#b9b2ba', '#a3a2ad'].map(color =>
+    new THREE.MeshStandardMaterial({ color, roughness: 0.18, metalness: 0.16 }));
+  for (let ix = 0, x = -9; x <= 9; x += 2, ix++) {
+    for (let iz = 0, z = -10; z <= 10; z += 2, iz++) {
+      // Leave the raised court clear; the surrounding individually bevelled tiles catch the light.
+      if (Math.abs(x) < 6.1 && z > -5.2 && z < 3.2) continue;
+      const tile = box(floorParts, x, 0.012, z, 1.94, 0.045, 1.94, tileMaterials[(ix * 3 + iz * 5) % tileMaterials.length], { castShadow: false });
+      tile.receiveShadow = true;
+    }
+  }
+  const reflectionMap = floorReflectionTexture();
+  const reflectionMat = new THREE.MeshBasicMaterial({ map: reflectionMap, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  for (const x of [-7, -3.5, 0, 3.5, 7]) {
+    const reflection = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 8.5), reflectionMat);
+    reflection.rotation.x = -Math.PI / 2;
+    reflection.position.set(x, 0.039, 3.2);
+    floorParts.add(reflection);
+  }
   box(floorParts, 0, 0.045, -1.05, 12.2, 0.13, 8.3, darkMaterial);
+  box(floorParts, 0, 0.115, -1.05, 12.02, 0.025, 8.12, goldMaterial, { castShadow: false });
   box(floorParts, 0, 0.12, -1.05, 11.8, 0.06, 7.9, courtMaterial);
   // Court boundary, center line, arcs and central emblem.
   const courtY = 0.16;
@@ -124,8 +164,15 @@ function buildWorld() {
   box(room, 0, 3.85, -10.7, 20, 7.7, 0.55, wallMaterial);
   box(room, -10, 3.85, 0, 0.55, 7.7, 22, wallMaterial);
   box(room, 10, 3.85, 0, 0.55, 7.7, 22, wallMaterial);
+  plane(room, 0, 3.55, -10.409, 19.15, 3.95, wallWarm);
+  for (const x of [-8.1, -5.4, -2.7, 0, 2.7, 5.4, 8.1]) {
+    box(room, x, 3.45, -10.385, 0.055, 3.55, 0.025, goldMaterial, { castShadow: false });
+    box(room, x + 1.25, 3.45, -10.385, 0.025, 3.55, 0.02, darkMaterial, { castShadow: false });
+  }
   box(room, 0, 1.05, -10.35, 19.7, 0.72, 0.12, redMaterial);
+  box(room, 0, 1.43, -10.265, 19.55, 0.055, 0.035, goldMaterial, { castShadow: false });
   box(room, 0, 6.05, -10.35, 19.7, 0.5, 0.14, redMaterial);
+  box(room, 0, 5.78, -10.265, 19.55, 0.055, 0.035, goldMaterial, { castShadow: false });
   for (const x of [-9.2, -6.5, -3.8, 3.8, 6.5, 9.2]) {
     box(room, x, 3.55, -10.26, 0.58, 6.35, 0.42, darkMaterial);
     box(room, x, 3.55, -10.02, 0.08, 6.05, 0.025, goldMaterial, { castShadow: false });
@@ -136,8 +183,10 @@ function buildWorld() {
     for (const z of [-8, -4, 0, 4, 8]) {
       box(room, side * 9.6, 3.6, z, 0.62, 6.0, 0.52, darkMaterial);
       const lamp = box(room, side * 9.25, 3.6, z + 1.3, 0.12, 1.15, 0.58, glassMaterial, { castShadow: false });
-      const glow = new THREE.PointLight('#ffd18c', 13, 6, 2);
-      glow.position.set(side * 8.95, 4, z + 1.3); room.add(glow);
+      if (z !== -4 && z !== 4) {
+        const glow = new THREE.PointLight('#ffd18c', 16, 7.5, 2);
+        glow.position.set(side * 8.95, 4, z + 1.3); room.add(glow);
+      }
       if (lamp) lamp.userData.fixture = true;
     }
   }
@@ -145,6 +194,12 @@ function buildWorld() {
   // League sign, banners and wall sconces.
   const screenFrame = new THREE.MeshStandardMaterial({ color: '#202a3a', roughness: 0.34, metalness: 0.45 });
   box(room, 0, 5.15, -10.0, 5.8, 2.55, 0.32, screenFrame);
+  box(room, 0, 6.48, -9.79, 5.45, 0.06, 0.12, goldMaterial, { castShadow: false });
+  for (const x of [-2.75, 2.75]) {
+    box(room, x, 5.15, -9.79, 0.06, 2.5, 0.12, goldMaterial, { castShadow: false });
+    const bezelGlow = new THREE.PointLight('#ff4757', 7, 5, 2);
+    bezelGlow.position.set(x * 0.82, 5.15, -8.7); room.add(bezelGlow);
+  }
   plane(room, 0, 5.15, -9.82, 5.35, 2.08, new THREE.MeshBasicMaterial({ map: screenTexture() }));
   const banner = new THREE.MeshStandardMaterial({ color: '#c82a3b', roughness: 0.62, side: THREE.DoubleSide });
   const bannerAccent = new THREE.MeshStandardMaterial({ color: '#f2c56f', roughness: 0.42, side: THREE.DoubleSide });
@@ -211,11 +266,12 @@ function buildWorld() {
   box(roof, 0, 7.75, 0, 20.5, 0.3, 22.5, darkMaterial);
   for (const z of [-8, -4, 0, 4, 8]) box(roof, 0, 7.48, z, 20, 0.22, 0.35, redMaterial);
   for (const x of [-8, -4, 0, 4, 8]) box(roof, x, 7.48, 0, 0.35, 0.22, 22, redMaterial);
-  const lampMat = new THREE.MeshStandardMaterial({ color: '#fff2d5', emissive: '#ffb768', emissiveIntensity: 3.2, roughness: 0.2 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: '#fff7e7', emissive: '#ffb768', emissiveIntensity: 4.2, roughness: 0.14 });
   for (const x of [-7, -3.5, 0, 3.5, 7]) for (const z of [-6, 0, 6]) {
     box(roof, x, 7.27, z, 1.0, 0.08, 0.72, lampMat, { castShadow: false });
-    if (Math.abs(x) === 7 && Math.abs(z) === 6) {
-      const light = new THREE.PointLight('#ffd59b', 8, 8, 2.1); light.position.set(x, 6.85, z); roof.add(light);
+    if ((Math.abs(x) === 7 && Math.abs(z) === 6) || (x === 0 && z === 0)) {
+      const light = new THREE.PointLight('#ffd59b', 9, 10, 2.1);
+      light.position.set(x, 6.85, z); roof.add(light);
     }
   }
 
@@ -230,7 +286,7 @@ function buildWorld() {
   }
   editorPads.visible = false;
 
-  return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, wallMaterial, key, fill,
+  return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, key, fill,
     currentTarget: new THREE.Vector3(0, 2.2, -0.9), mode: null, transition: null, host: null, resizeObserver: null,
     restPosition: new THREE.Vector3(0, 8.6, 18.5), restTarget: new THREE.Vector3(0, 2.35, -1.0),
     editPosition: new THREE.Vector3(0, 23.8, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
@@ -269,6 +325,9 @@ function applySettings(stage) {
   const w = world, setting = settingsFor(stage);
   w.floorMaterial.color.set(setting.floor);
   w.wallMaterial.color.set(setting.wall);
+  w.wallWarm.color.set(setting.wall).lerp(new THREE.Color('#f2e7e5'), 0.58);
+  const floorColor = new THREE.Color(setting.floor);
+  [1, 0.95, 1.04, 0.9].forEach((shade, index) => w.floorTileMaterials[index].color.copy(floorColor).multiplyScalar(shade));
   w.key.intensity = 3.2 * setting.light;
   w.fill.intensity = 45 * setting.light;
   w.roof.visible = setting.mode !== 'editor';
