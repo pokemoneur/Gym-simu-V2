@@ -415,7 +415,7 @@ function buildWorld() {
   // not decorative rings painted onto the room.
   editorPads.visible = false;
 
-  return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, key, fill,
+  return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, courtMaterial, bannerMaterial: banner, glowMaterial: glassMaterial, key, fill,
     model: null, modelPromise: null,
     currentTarget: new THREE.Vector3(0, 1.8, 0), mode: null, transition: null, host: null, resizeObserver: null,
     restPosition: new THREE.Vector3(0, 3.55, 15.0), restTarget: new THREE.Vector3(0, 2.4, -0.2),
@@ -454,6 +454,9 @@ function settingsFor(stage) {
   return {
     floor: style.getPropertyValue('--gs-floor').trim() || '#98735c',
     wall: style.getPropertyValue('--gs-wall').trim() || '#743c3c',
+    court: select('court') || 'original',
+    curtains: select('curtains') || 'original',
+    lightTone: select('light') || 'cool',
     light: Number(style.getPropertyValue('--gs-light').trim()) || 1,
     furniture: select('furniture') || 'bench',
     banner: select('banner') !== 'no',
@@ -463,13 +466,23 @@ function settingsFor(stage) {
 
 function applySettings(stage) {
   const w = world, setting = settingsFor(stage);
+  const courtColors = { scarlet: '#b7223a', cyan: '#28a9c2', emerald: '#278657', violet: '#7150a2' };
+  const curtainColors = { scarlet: '#bc2440', cyan: '#278da6', emerald: '#31794d', gold: '#b88d32' };
+  const lightingColors = { warm: '#ffd7a3', bright: '#fff9ee', cool: '#b8d9ff' };
+  const toneColor = lightingColors[setting.lightTone] || lightingColors.cool;
   w.floorMaterial.color.set(setting.floor);
   w.wallMaterial.color.set(setting.wall);
   w.wallWarm.color.set(setting.wall).lerp(new THREE.Color('#dce7fa'), 0.58);
+  w.courtMaterial.color.set(courtColors[setting.court] || '#a91635');
+  w.bannerMaterial.color.set(curtainColors[setting.curtains] || '#c82a3b');
+  w.glowMaterial.color.set(toneColor);
+  w.glowMaterial.emissive.set(toneColor);
   const floorColor = new THREE.Color(setting.floor);
   [1, 0.95, 1.04, 0.9].forEach((shade, index) => w.floorTileMaterials[index].color.copy(floorColor).multiplyScalar(shade));
   w.key.intensity = 3.2 * setting.light;
   w.fill.intensity = 45 * setting.light;
+  w.key.color.set(toneColor);
+  w.fill.color.set(toneColor);
   w.roof.visible = setting.mode !== 'editor';
   w.editorPads.visible = setting.mode === 'editor';
   w.decor.children.forEach(item => {
@@ -484,6 +497,9 @@ function applySettings(stage) {
   if (w.model) {
     const floorColor = new THREE.Color(setting.floor);
     const wallColor = new THREE.Color(setting.wall).lerp(new THREE.Color('#dce7fa'), 0.58);
+    const courtColor = courtColors[setting.court] ? new THREE.Color(courtColors[setting.court]) : null;
+    const curtainColor = curtainColors[setting.curtains] ? new THREE.Color(curtainColors[setting.curtains]) : null;
+    const lightColor = new THREE.Color(toneColor);
     w.model.traverse(object => {
       // Hide only the ceiling assembly. Hiding its ancestors also hid the entire
       // imported room, which made the overhead editor look blank.
@@ -497,6 +513,22 @@ function applySettings(stage) {
           if (!mat?.color) continue;
           if (mat.name === 'GymFloor') mat.color.copy(floorColor);
           if (mat.name === 'WallFinish') mat.color.copy(wallColor);
+          if (mat.name === 'CourtSurface') {
+            mat.userData.gymOriginalColor ||= mat.color.clone();
+            if (courtColor) mat.color.copy(courtColor);
+            else mat.color.copy(mat.userData.gymOriginalColor);
+          }
+          if (mat.name === 'Banner Red Cloth') {
+            mat.userData.gymOriginalColor ||= mat.color.clone();
+            if (curtainColor) mat.color.copy(curtainColor);
+            else mat.color.copy(mat.userData.gymOriginalColor);
+          }
+          if (mat.name === 'Cool White Luminous Glass') {
+            mat.userData.gymOriginalColor ||= mat.color.clone();
+            mat.userData.gymOriginalEmissive ||= mat.emissive.clone();
+            mat.color.copy(setting.lightTone === 'cool' ? mat.userData.gymOriginalColor : lightColor);
+            mat.emissive.copy(setting.lightTone === 'cool' ? mat.userData.gymOriginalEmissive : lightColor);
+          }
         }
       }
     });
