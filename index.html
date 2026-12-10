@@ -7310,7 +7310,9 @@ let sceneModule;
 const mountGymScene = () => {
   const stage = document.querySelector('.game-command .gs-scene .gs-3d-host');
   if (!stage) return;
-  sceneModule ??= import('./gym-three-scene.js').catch(error => { console.error('Three.js arena module failed to load:', error); return null; });
+  // Bump this URL when the arena changes so GitHub Pages/browser caches cannot
+  // keep rendering an older version of the 3D room after a successful push.
+  sceneModule ??= import('./gym-three-scene.js?v=ground-gym-20261210').catch(error => { console.error('Three.js arena module failed to load:', error); return null; });
   sceneModule.then(module => module?.mountGymScene(stage));
 };
 new MutationObserver(mountGymScene).observe(document.documentElement, { childList: true, subtree: true });

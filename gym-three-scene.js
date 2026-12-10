@@ -486,7 +486,9 @@ export function mountGymScene(stage) {
       world.camera.lookAt(world.restTarget);
       world.currentTarget.copy(world.restTarget);
       world.mode = 'standard';
-      world.modelPromise = loadGymModel('./ground-gym.glb').then(model => {
+      // The deployed site uses long-lived static asset caching. Keep the model URL
+      // versioned with the scene so browsers don't silently reuse the old room.
+      world.modelPromise = loadGymModel('./ground-gym.glb?v=ground-gym-20261210').then(model => {
         if (!world) return;
         world.model = model;
         world.room.visible = false;
@@ -495,8 +497,25 @@ export function mountGymScene(stage) {
         world.decor.visible = false;
         world.editorPads.visible = false;
         world.scene.add(model);
-        if (world.host?.isConnected) applySettings(world.host.closest('.gs-scene') || world.host);
-      }).catch(error => console.warn('Blender gym model unavailable; using the built-in Three.js fallback.', error));
+        if (world.host?.isConnected) {
+          const scene = world.host.closest('.gs-scene');
+          scene?.classList.add('gs-scene-blender-ready');
+          if (scene) delete scene.dataset.gymModelError;
+          applySettings(scene || world.host);
+        }
+      }).catch(error => {
+        console.warn('Blender gym model unavailable; using the built-in Three.js fallback.', error);
+        const scene = world?.host?.closest('.gs-scene');
+        if (scene) {
+          scene.classList.add('gs-scene-model-fallback');
+          scene.dataset.gymModelError = error?.message || 'Model failed to load';
+          const notice = document.createElement('div');
+          notice.className = 'gs-model-load-notice';
+          notice.textContent = 'Blender arena failed to load · showing fallback';
+          notice.style.cssText = 'position:absolute;right:12px;bottom:12px;z-index:5;padding:7px 10px;border:1px solid #ffc96a88;border-radius:10px;background:#111a2ad9;color:#fff4d8;font:600 12px system-ui;pointer-events:none';
+          scene.appendChild(notice);
+        }
+      });
       requestAnimationFrame(animate);
     }
     if (world.host !== stage) {
