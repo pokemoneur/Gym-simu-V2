@@ -63,6 +63,35 @@ function floorReflectionTexture() {
   return texture;
 }
 
+function gymReflectionEnvironment() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 512);
+  sky.addColorStop(0, '#111827'); sky.addColorStop(.38, '#53617a');
+  sky.addColorStop(.58, '#d6d5dc'); sky.addColorStop(1, '#283247');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, 1024, 512);
+  // Soft studio panels create the broad porcelain and metal reflections seen in
+  // the Blender preview, without relying on an external HDR file.
+  for (const x of [70, 220, 370, 512, 654, 804, 954]) {
+    const glow = ctx.createRadialGradient(x, 245, 4, x, 245, 110);
+    glow.addColorStop(0, 'rgba(255,249,239,.92)');
+    glow.addColorStop(.18, 'rgba(223,235,255,.62)');
+    glow.addColorStop(1, 'rgba(190,211,255,0)');
+    ctx.fillStyle = glow; ctx.fillRect(x - 110, 135, 220, 220);
+    ctx.fillStyle = 'rgba(255,250,242,.96)';
+    ctx.fillRect(x - 36, 185, 72, 12);
+  }
+  for (const y of [86, 426]) {
+    ctx.fillStyle = 'rgba(201,35,57,.48)';
+    ctx.fillRect(0, y, 1024, 8);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 async function loadGymModel(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Gym model request failed (${response.status})`);
@@ -170,6 +199,8 @@ function buildWorld() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#161d2a');
   scene.fog = new THREE.Fog('#161d2a', 25, 55);
+  scene.environment = gymReflectionEnvironment();
+  scene.environmentIntensity = 0.62;
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -388,8 +419,7 @@ function buildWorld() {
     model: null, modelPromise: null,
     currentTarget: new THREE.Vector3(0, 1.8, 0), mode: null, transition: null, host: null, resizeObserver: null,
     restPosition: new THREE.Vector3(0, 3.55, 15.0), restTarget: new THREE.Vector3(0, 2.4, -0.2),
-    editPosition: new THREE.Vector3(0, 21, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0),
-    battlePosition: new THREE.Vector3(-4.2, 2.8, 11.5), battleTarget: new THREE.Vector3(0, 1.1, 0.4) };
+    editPosition: new THREE.Vector3(0, 24.5, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
 }
 
 function animate(now) {
@@ -427,7 +457,7 @@ function settingsFor(stage) {
     light: Number(style.getPropertyValue('--gs-light').trim()) || 1,
     furniture: select('furniture') || 'bench',
     banner: select('banner') !== 'no',
-    mode: stage.classList.contains('gs-battle') ? 'battle' : stage.classList.contains('gs-editor') ? 'editor' : 'standard'
+    mode: stage.classList.contains('gs-editor') ? 'editor' : 'standard'
   };
 }
 
@@ -455,11 +485,9 @@ function applySettings(stage) {
     const floorColor = new THREE.Color(setting.floor);
     const wallColor = new THREE.Color(setting.wall).lerp(new THREE.Color('#dce7fa'), 0.58);
     w.model.traverse(object => {
-      if (object.userData.feature === 'ceiling') {
-        object.visible = setting.mode !== 'editor';
-        let parent = object.parent;
-        while (parent && parent !== w.model) { parent.visible = setting.mode !== 'editor'; parent = parent.parent; }
-      }
+      // Hide only the ceiling assembly. Hiding its ancestors also hid the entire
+      // imported room, which made the overhead editor look blank.
+      if (object.userData.feature === 'ceiling') object.visible = setting.mode !== 'editor';
       if (object.userData.feature === 'editor-pads') object.visible = setting.mode === 'editor';
       if (object.userData.feature === 'furniture') object.visible = object.userData.variant === setting.furniture;
       if (object.userData.feature === 'banner') object.visible = setting.banner;
@@ -476,8 +504,8 @@ function applySettings(stage) {
   if (w.mode !== setting.mode) {
     const edit = setting.mode === 'editor';
     const fromPosition = w.camera.position.clone(), fromTarget = w.currentTarget.clone();
-    const toPosition = (setting.mode === 'editor' ? w.editPosition : setting.mode === 'battle' ? w.battlePosition : w.restPosition).clone();
-    const toTarget = (setting.mode === 'editor' ? w.editTarget : setting.mode === 'battle' ? w.battleTarget : w.restTarget).clone();
+    const toPosition = (setting.mode === 'editor' ? w.editPosition : w.restPosition).clone();
+    const toTarget = (setting.mode === 'editor' ? w.editTarget : w.restTarget).clone();
     const toUp = edit ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
     const endpoint = new THREE.PerspectiveCamera();
     endpoint.up.copy(toUp); endpoint.position.copy(toPosition); endpoint.lookAt(toTarget);

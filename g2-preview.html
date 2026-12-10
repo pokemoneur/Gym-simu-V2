@@ -27,11 +27,10 @@
 <body>
   <main class="shell">
     <header><a class="brand" href="./">GYMSIMU <small>VERSION 2 · ENVIRONMENT PREVIEW</small></a><span class="tag">G2 · LIVE THREE.JS SCENE</span></header>
-    <section class="intro"><div><h1>Ground Gym · G2</h1><p>One Blender-built room, viewed from three camera positions.</p></div><a href="./">Return to GymSimu →</a></section>
+    <section class="intro"><div><h1>Ground Gym · G2</h1><p>One Blender-built room, viewed from resting and overhead camera positions.</p></div><a href="./">Return to GymSimu →</a></section>
     <nav class="controls" aria-label="Gym camera views">
       <button class="active" type="button" data-mode="standard">Resting view</button>
       <button type="button" data-mode="editor">Overhead editor</button>
-      <button type="button" data-mode="battle">Battle view</button>
     </nav>
     <section class="view gs-scene gs-display-three gs-standard" id="gym-view" style="--gs-floor:#66738f;--gs-wall:#4e5e7d;--gs-light:1" aria-label="Interactive 3D GymSimu G2 gym">
       <div class="gs-three-host" aria-hidden="true"></div>
@@ -39,12 +38,12 @@
     <div class="status"><span><i class="dot"></i><strong id="view-name">Resting view</strong> · same room and fixed battlefield</span><span id="load-status">Loading the G2 Blender model…</span></div>
   </main>
   <script type="module">
-    import { mountGymScene } from './gym-three-scene.js?v=g2-rest-angle-fix-20261210';
+    import { mountGymScene } from './gym-three-scene.js?v=g2-overhead-camera-fix-20261210a';
     const scene = document.getElementById('gym-view');
     const host = scene.querySelector('.gs-three-host');
     const status = document.getElementById('load-status');
     const viewName = document.getElementById('view-name');
-    const labels = { standard: 'Resting view', editor: 'Overhead editor', battle: 'Battle view' };
+    const labels = { standard: 'Resting view', editor: 'Overhead editor' };
     const observer = new MutationObserver(() => {
       if (scene.classList.contains('gs-scene-blender-ready')) status.textContent = 'G2 Blender model loaded';
       if (scene.classList.contains('gs-scene-model-fallback')) status.textContent = `3D fallback active: ${scene.dataset.gymModelError || 'Blender model did not load'}`;
@@ -53,8 +52,8 @@
     for (const button of document.querySelectorAll('[data-mode]')) {
       button.addEventListener('click', () => {
         const mode = button.dataset.mode;
-        scene.classList.remove('gs-standard', 'gs-editor', 'gs-battle');
-        scene.classList.add(mode === 'standard' ? 'gs-standard' : `gs-${mode}`);
+        scene.classList.remove('gs-standard', 'gs-editor');
+        scene.classList.add(mode === 'standard' ? 'gs-standard' : 'gs-editor');
         for (const candidate of document.querySelectorAll('[data-mode]')) candidate.classList.toggle('active', candidate === button);
         viewName.textContent = labels[mode];
         mountGymScene(host);
