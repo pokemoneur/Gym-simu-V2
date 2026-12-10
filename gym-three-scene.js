@@ -564,7 +564,7 @@ export function mountGymScene(stage) {
       world.mode = 'standard';
       // The deployed site uses long-lived static asset caching. Keep the model URL
       // versioned with the scene so browsers don't silently reuse the old room.
-      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-g1-resting-angle-20261210').then(model => {
+      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-save-recovery-20261210').then(model => {
         if (!world) return;
         world.model = model;
         world.room.visible = false;
