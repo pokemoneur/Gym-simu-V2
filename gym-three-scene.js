@@ -40,6 +40,32 @@ function screenTexture() {
   return texture;
 }
 
+function gymEnvironmentTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const wash = ctx.createLinearGradient(0, 0, 0, 512);
+  wash.addColorStop(0, '#9baac4'); wash.addColorStop(.28, '#485974');
+  wash.addColorStop(.58, '#1d293b'); wash.addColorStop(1, '#75829a');
+  ctx.fillStyle = wash; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (const x of [100, 250, 390, 512, 634, 774, 924]) {
+    const glow = ctx.createRadialGradient(x, 100, 3, x, 100, 105);
+    glow.addColorStop(0, 'rgba(255,244,221,.95)');
+    glow.addColorStop(.12, 'rgba(188,220,255,.52)');
+    glow.addColorStop(1, 'rgba(160,198,255,0)');
+    ctx.fillStyle = glow; ctx.fillRect(x - 110, 0, 220, 210);
+    ctx.fillStyle = '#fff4df'; ctx.fillRect(x - 28, 76, 56, 9);
+  }
+  for (const y of [230, 288]) {
+    ctx.fillStyle = 'rgba(238,67,86,.68)'; ctx.fillRect(0, y, canvas.width, 8);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function floorReflectionTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 128; canvas.height = 512;
@@ -170,12 +196,13 @@ function buildWorld() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#161d2a');
   scene.fog = new THREE.Fog('#161d2a', 25, 55);
+  scene.environment = gymEnvironmentTexture();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.24;
+  renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'gym-three-canvas';
@@ -379,15 +406,8 @@ function buildWorld() {
     }
   }
 
-  // Four cyan platforms appear only in the customization view.
-  const padMaterial = new THREE.MeshStandardMaterial({ color: '#24344b', roughness: 0.34, metalness: 0.38, emissive: '#00cfff', emissiveIntensity: 0.18 });
-  const cyan = new THREE.MeshStandardMaterial({ color: '#6beaff', emissive: '#00d7ff', emissiveIntensity: 4.2, roughness: 0.2 });
-  for (const x of [-4.0, 4.0]) for (const z of [-3.1, 1.1]) {
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.13, 1.2, 0.12, 48), padMaterial);
-    pad.position.set(x, 0.24, z); pad.receiveShadow = true; editorPads.add(pad);
-    torus(editorPads, x, 0.34, z, 0.9, 0.06, cyan);
-    torus(editorPads, x, 0.35, z, 0.68, 0.018, whiteLine);
-  }
+  // The customization court stays clear; Pokémon positions are scene logic,
+  // not decorative rings painted onto the room.
   editorPads.visible = false;
 
   return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, key, fill,
@@ -500,7 +520,7 @@ export function mountGymScene(stage) {
       world.mode = 'standard';
       // The deployed site uses long-lived static asset caching. Keep the model URL
       // versioned with the scene so browsers don't silently reuse the old room.
-      world.modelPromise = loadGymModel('./ground-gym.glb?v=arena-red-reference-20261210-v2').then(model => {
+      world.modelPromise = loadGymModel('./ground-gym.glb?v=g1-clean-camera-20261210').then(model => {
         if (!world) return;
         world.model = model;
         world.room.visible = false;

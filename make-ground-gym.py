@@ -230,10 +230,6 @@ def create_scene():
     cube('Court Center Line', (0, -1.05, .282), (.045, 7.15, .012), white)
     ring('Court Center Circle', (0, -1.05, .30), 1.25, .045, white)
     ball_mark('Court Emblem', 0, -1.05, .318, .83)
-    for x in [-4.3, 4.3]:
-        for y in [-3.35, 1.25]:
-            ring('Battle Position Outer', (x, y, .30), .88, .07, gold)
-            ring('Battle Position Cyan', (x, y, .32), .72, .035, material('Cyan Platform Glow', (.12, .8, 1), .2, .1, (.0, .7, 1), 2.1))
 
     # Architectural shell and cool, illuminated blue-gray inset panels.
     cube('Rear Shell', (0, 10.85, 3.9), (20.6, .65, 7.8), charcoal)
@@ -373,26 +369,10 @@ def create_scene():
     if joined_roof:
         joined_roof.parent = roof
 
-    # Editor-only cyan platforms and overhead room view landmarks.
+    # Keep an empty editor group so existing visibility controls remain valid.
     pads = bpy.data.objects.new('EditorPads', None)
     bpy.context.collection.objects.link(pads)
     pads['feature'] = 'editor-pads'
-    pad_mat = material('Pad Carbon', (.12, .19, .26), .24, .46, clearcoat=.38)
-    cyan = material('Cyan Neon', (.08, .74, 1.0), .18, .22, (.0, .67, 1.0), 3.5)
-    pad_objects = []
-    for x in [-4.3, 4.3]:
-        for y in [-3.35, 1.25]:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=.95, depth=.15, location=(x, y, .40))
-            pad = bpy.context.object
-            pad.name = 'Cyan Editor Platform'
-            pad.data.materials.append(pad_mat)
-            pad_objects.append(pad)
-            pad_objects.append(ring('Cyan Platform Ring', (x, y, .49), .79, .055, cyan))
-            pad_objects.append(ring('Platform Inner Ring', (x, y, .50), .58, .018, ivory))
-    joined_pads = join('Editor Platform Set', pad_objects)
-    if joined_pads:
-        joined_pads.parent = pads
-        joined_pads['feature'] = 'editor-pads'
     # Cool softbox lighting and polished reflections, matching the supplied art.
     area_light('Entrance Cool Softbox', (0, -4, 11), 2100, (.72, .84, 1.0), 10, (0, 0, 0))
     area_light('Blue Floor Fill', (-8, -2, 6), 1350, (.6, .75, 1.0), 8, (0, 0, 1))
@@ -476,7 +456,7 @@ if '--render' in sys.argv:
 
     # Render the coordinated overhead view from the same Blender room.
     pads = bpy.data.objects['EditorPads']
-    pads.hide_render = False
+    pads.hide_render = True
     overhead = bpy.data.objects['Gym Overhead Camera Preview']
     scene.camera = overhead
     ceiling = bpy.data.objects['CeilingStructure']
