@@ -2,6 +2,7 @@ import bpy
 import math
 import sys
 import os
+import shutil
 from mathutils import Vector
 
 OUT = r'C:\Users\Dell\Documents\Codex\2026-11-15\r\GymSimu V2'
@@ -409,7 +410,7 @@ def create_scene():
     cam.data.dof.use_dof = False
     # Keep the supplied artwork packed into the editable Blender file as the
     # resting-camera reference while the actual room remains fully modeled.
-    reference_art = bpy.data.images.load(OUT + '/ground-gym-reference-rest.png', check_existing=True)
+    reference_art = bpy.data.images.load(OUT + '/ground-gym-art-source.png', check_existing=True)
     reference_art.name = 'Reference Art - Red Futuristic Resting Angle'
     reference_art.pack()
     cam_ref = cam.data.background_images.new()
@@ -457,14 +458,23 @@ bpy.ops.export_scene.gltf(filepath=OUT + '/ground-gym.glb', export_format='GLB',
 bpy.data.objects['EditorPads'].hide_render = True
 bpy.data.objects['EditorPads'].hide_viewport = True
 if '--render' in sys.argv:
-    # Render one modest CPU preview: the resting view itself is the exact supplied art.
+    # Render both in-game reference views from this exact scene and its cameras.
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
-    scene.cycles.samples = 2
+    scene.cycles.samples = 4
     scene.cycles.use_denoising = True
     scene.render.resolution_x = 800
     scene.render.resolution_y = 450
-    # Produce the coordinated overhead view from the same Blender room.
+    rest_camera = bpy.data.objects['Gym Resting Camera Preview']
+    scene.camera = rest_camera
+    rest_path = OUT + '/ground-gym-reference-rest.png'
+    scene.render.filepath = rest_path
+    bpy.ops.render.render(write_still=True)
+    rest_render = bpy.data.images.load(rest_path, check_existing=True)
+    rest_render.name = 'Reference Render - Blender Resting Angle'
+    rest_render.pack()
+
+    # Render the coordinated overhead view from the same Blender room.
     pads = bpy.data.objects['EditorPads']
     pads.hide_render = False
     overhead = bpy.data.objects['Gym Overhead Camera Preview']
@@ -486,8 +496,9 @@ if '--render' in sys.argv:
     pads.hide_render = True
     for part in ceiling_parts:
         part.hide_render = False
-    scene.camera = bpy.data.objects['Gym Resting Camera Preview']
+    scene.camera = rest_camera
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 32
     scene.render.filepath = OUT + '/gym-room-preview.png'
+    shutil.copyfile(rest_path, scene.render.filepath)
 bpy.ops.wm.save_as_mainfile(filepath=OUT + '/ground-gym.blend')
