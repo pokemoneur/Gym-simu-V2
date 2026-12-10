@@ -16,7 +16,7 @@ pads = bpy.data.objects.get("EditorPads")
 # response as the 3D source instead of flattening them into Workbench colors.
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 4
+scene.cycles.samples = 8
 scene.cycles.use_denoising = True
 scene.render.use_file_extension = True
 scene.render.image_settings.file_format = "PNG"
@@ -39,8 +39,8 @@ for part in ceiling_parts:
 if pads:
     pads.hide_render = True
 scene.camera = rest_camera
-scene.render.resolution_x = 1100
-scene.render.resolution_y = 619
+scene.render.resolution_x = 1440
+scene.render.resolution_y = 810
 bpy.ops.render.render(write_still=True)
 
 # Keep the very same modeled room for the editor image and hide the ceiling
@@ -52,8 +52,8 @@ if pads:
 scene.camera = editor_camera
 editor_camera.data.type = "ORTHO"
 editor_camera.data.ortho_scale = 40
-scene.render.resolution_x = 1100
-scene.render.resolution_y = 619
+scene.render.resolution_x = 1440
+scene.render.resolution_y = 810
 scene.render.filepath = os.path.join(ROOT, "ground-gym-reference-editor.png")
 bpy.ops.render.render(write_still=True)
 

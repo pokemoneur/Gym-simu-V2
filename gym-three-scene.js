@@ -40,32 +40,6 @@ function screenTexture() {
   return texture;
 }
 
-function gymEnvironmentTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  const wash = ctx.createLinearGradient(0, 0, 0, 512);
-  wash.addColorStop(0, '#9baac4'); wash.addColorStop(.28, '#485974');
-  wash.addColorStop(.58, '#1d293b'); wash.addColorStop(1, '#75829a');
-  ctx.fillStyle = wash; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (const x of [100, 250, 390, 512, 634, 774, 924]) {
-    const glow = ctx.createRadialGradient(x, 100, 3, x, 100, 105);
-    glow.addColorStop(0, 'rgba(255,244,221,.95)');
-    glow.addColorStop(.12, 'rgba(188,220,255,.52)');
-    glow.addColorStop(1, 'rgba(160,198,255,0)');
-    ctx.fillStyle = glow; ctx.fillRect(x - 110, 0, 220, 210);
-    ctx.fillStyle = '#fff4df'; ctx.fillRect(x - 28, 76, 56, 9);
-  }
-  for (const y of [230, 288]) {
-    ctx.fillStyle = 'rgba(238,67,86,.68)'; ctx.fillRect(0, y, canvas.width, 8);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.mapping = THREE.EquirectangularReflectionMapping;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 function floorReflectionTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 128; canvas.height = 512;
@@ -196,13 +170,13 @@ function buildWorld() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#161d2a');
   scene.fog = new THREE.Fog('#161d2a', 25, 55);
-  scene.environment = gymEnvironmentTexture();
+
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.24;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'gym-three-canvas';
