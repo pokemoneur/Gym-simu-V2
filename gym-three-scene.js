@@ -406,7 +406,11 @@ function animate(now) {
       w.camera.quaternion.copy(w.transition.toQuaternion);
       w.camera.up.copy(w.transition.toUp);
     }
-    if (t >= 1) w.transition = null;
+    if (t >= 1) {
+      const finished = w.transition;
+      w.transition = null;
+      finished.resolve?.();
+    }
   }
   if (!w.transition) w.camera.lookAt(w.currentTarget);
   w.renderer.render(w.scene, w.camera);
@@ -476,9 +480,12 @@ function applySettings(stage) {
     const toUp = edit ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
     const endpoint = new THREE.PerspectiveCamera();
     endpoint.up.copy(toUp); endpoint.position.copy(toPosition); endpoint.lookAt(toTarget);
-    w.transition = { start: performance.now(), fromPosition, fromTarget,
+    if (w.transition?.resolve) w.transition.resolve();
+    const transition = { start: performance.now(), fromPosition, fromTarget,
       fromQuaternion: w.camera.quaternion.clone(), toQuaternion: endpoint.quaternion.clone(), toUp,
       toPosition, toTarget };
+    transition.finished = new Promise(resolve => { transition.resolve = resolve; });
+    w.transition = transition;
     w.mode = setting.mode;
   }
 }
@@ -540,6 +547,7 @@ export function mountGymScene(stage) {
     }
     stage.closest('.gs-scene')?.classList.add('gs-scene-three-ready');
     applySettings(stage.closest('.gs-scene') || stage);
+    return world.transition?.finished || Promise.resolve();
   } catch (error) {
     console.error('GymSimu 3D gym could not start:', error);
     stage.closest('.gs-scene')?.classList.remove('gs-scene-three-ready');
