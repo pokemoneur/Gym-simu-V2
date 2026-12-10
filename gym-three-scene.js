@@ -63,11 +63,114 @@ function floorReflectionTexture() {
   return texture;
 }
 
+async function loadGymModel(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Gym model request failed (${response.status})`);
+  const file = await response.arrayBuffer();
+  const view = new DataView(file);
+  if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(4, true) !== 2) throw new Error('Unsupported gym GLB file');
+  let offset = 12, document, binary;
+  while (offset + 8 <= file.byteLength) {
+    const length = view.getUint32(offset, true), type = view.getUint32(offset + 4, true);
+    const start = offset + 8;
+    if (type === 0x4e4f534a) document = JSON.parse(new TextDecoder().decode(new Uint8Array(file, start, length)));
+    if (type === 0x004e4942) binary = new DataView(file, start, length);
+    offset = start + length;
+  }
+  if (!document || !binary) throw new Error('Gym GLB is missing scene data');
+
+  const accessorValues = index => {
+    const accessor = document.accessors[index], bufferView = document.bufferViews[accessor.bufferView];
+    const componentInfo = {
+      5120: [1, 'getInt8', Int8Array], 5121: [1, 'getUint8', Uint8Array],
+      5122: [2, 'getInt16', Int16Array], 5123: [2, 'getUint16', Uint16Array],
+      5125: [4, 'getUint32', Uint32Array], 5126: [4, 'getFloat32', Float32Array]
+    }[accessor.componentType];
+    const components = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[accessor.type];
+    if (!componentInfo || !components) throw new Error('Gym model uses an unsupported vertex format');
+    const [bytes, getter, ArrayType] = componentInfo;
+    const elementBytes = bytes * components, stride = bufferView.byteStride || elementBytes;
+    const start = (bufferView.byteOffset || 0) + (accessor.byteOffset || 0), values = new ArrayType(accessor.count * components);
+    for (let row = 0; row < accessor.count; row++) for (let col = 0; col < components; col++) {
+      let value = binary[getter](start + row * stride + col * bytes, true);
+      if (accessor.normalized) {
+        if (accessor.componentType === 5120) value = Math.max(value / 127, -1);
+        else if (accessor.componentType === 5121) value /= 255;
+        else if (accessor.componentType === 5122) value = Math.max(value / 32767, -1);
+        else if (accessor.componentType === 5123) value /= 65535;
+      }
+      values[row * components + col] = value;
+    }
+    return { values, components, ArrayType };
+  };
+
+  const materials = (document.materials || []).map(def => {
+    const pbr = def.pbrMetallicRoughness || {}, factor = pbr.baseColorFactor || [1, 1, 1, 1];
+    const color = new THREE.Color().setRGB(factor[0], factor[1], factor[2], THREE.SRGBColorSpace);
+    const emission = def.emissiveFactor || [0, 0, 0];
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: pbr.roughnessFactor ?? 1, metalness: pbr.metallicFactor ?? 1,
+      side: def.doubleSided ? THREE.DoubleSide : THREE.FrontSide, transparent: def.alphaMode === 'BLEND', opacity: factor[3] });
+    mat.name = def.name || 'Gym model material';
+    if (emission.some(n => n > 0)) mat.emissive.setRGB(emission[0], emission[1], emission[2], THREE.SRGBColorSpace);
+    const strength = def.extensions?.KHR_materials_emissive_strength?.emissiveStrength;
+    if (strength) mat.emissiveIntensity = strength;
+    return mat;
+  });
+
+  const makeMesh = meshDef => {
+    const group = new THREE.Group(); group.name = meshDef.name || 'Gym assembly';
+    for (const primitive of meshDef.primitives || []) {
+      const geometry = new THREE.BufferGeometry();
+      for (const [semantic, accessorIndex] of Object.entries(primitive.attributes || {})) {
+        const attribute = accessorValues(accessorIndex);
+        const name = { POSITION: 'position', NORMAL: 'normal', TEXCOORD_0: 'uv', COLOR_0: 'color' }[semantic];
+        if (name) geometry.setAttribute(name, new THREE.BufferAttribute(attribute.values, attribute.components));
+      }
+      if (primitive.indices !== undefined) geometry.setIndex(new THREE.BufferAttribute(accessorValues(primitive.indices).values, 1));
+      if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+      const material = materials[primitive.material] || new THREE.MeshStandardMaterial({ color: '#b7b2ba', roughness: .38 });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = meshDef.name || 'Gym surface'; mesh.castShadow = true; mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
+  };
+
+  const nodes = (document.nodes || []).map((node, index) => {
+    const object = new THREE.Group();
+    object.name = node.name || `Gym node ${index}`;
+    if (node.translation) object.position.fromArray(node.translation);
+    if (node.rotation) object.quaternion.fromArray(node.rotation);
+    if (node.scale) object.scale.fromArray(node.scale);
+    if (node.matrix) { object.matrix.fromArray(node.matrix); object.matrix.decompose(object.position, object.quaternion, object.scale); }
+    if (node.mesh !== undefined) object.add(makeMesh(document.meshes[node.mesh]));
+    return object;
+  });
+  (document.nodes || []).forEach((node, index) => (node.children || []).forEach(child => nodes[index].add(nodes[child])));
+  const root = new THREE.Group(); root.name = 'Blender Gym Room';
+  const sceneDef = (document.scenes || [])[document.scene || 0];
+  for (const index of sceneDef?.nodes || nodes.map((_, i) => i).filter(i => !(document.nodes || []).some(n => (n.children || []).includes(i)))) root.add(nodes[index]);
+  const nodeByIndex = nodes;
+  (document.nodes || []).forEach((nodeDef, index) => {
+    const node = nodeByIndex[index];
+    for (const [key, value] of Object.entries(nodeDef.extras || {})) node.userData[key] = value;
+  });
+  (document.meshes || []).forEach((meshDef, index) => {
+    for (const nodeDef of document.nodes || []) if (nodeDef.mesh === index && nodeDef.extras) {
+      for (const [key, value] of Object.entries(nodeDef.extras)) {
+        const node = nodeByIndex[document.nodes.indexOf(nodeDef)];
+        node.traverse(object => { object.userData[key] = value; });
+      }
+    }
+  });
+  return root;
+}
+
 function buildWorld() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#161d2a');
   scene.fog = new THREE.Fog('#161d2a', 25, 55);
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 90);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -287,9 +390,10 @@ function buildWorld() {
   editorPads.visible = false;
 
   return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, key, fill,
+    model: null, modelPromise: null,
     currentTarget: new THREE.Vector3(0, 2.2, -0.9), mode: null, transition: null, host: null, resizeObserver: null,
-    restPosition: new THREE.Vector3(0, 8.6, 18.5), restTarget: new THREE.Vector3(0, 2.35, -1.0),
-    editPosition: new THREE.Vector3(0, 23.8, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
+    restPosition: new THREE.Vector3(0, 6.3, 19.0), restTarget: new THREE.Vector3(0, 2.55, -1.0),
+    editPosition: new THREE.Vector3(0, 34, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
 }
 
 function animate(now) {
@@ -341,6 +445,28 @@ function applySettings(stage) {
   } else {
     w.room.children.forEach(item => { if (item.userData.isBanner) item.visible = true; });
   }
+  if (w.model) {
+    const floorColor = new THREE.Color(setting.floor);
+    const wallColor = new THREE.Color(setting.wall).lerp(new THREE.Color('#f2e7e5'), 0.58);
+    w.model.traverse(object => {
+      if (object.userData.feature === 'ceiling') {
+        object.visible = setting.mode !== 'editor';
+        let parent = object.parent;
+        while (parent && parent !== w.model) { parent.visible = setting.mode !== 'editor'; parent = parent.parent; }
+      }
+      if (object.userData.feature === 'editor-pads') object.visible = setting.mode === 'editor';
+      if (object.userData.feature === 'furniture') object.visible = object.userData.variant === setting.furniture;
+      if (object.userData.feature === 'banner') object.visible = setting.banner;
+      if (object.isMesh) {
+        const mats = Array.isArray(object.material) ? object.material : [object.material];
+        for (const mat of mats) {
+          if (!mat?.color) continue;
+          if (mat.name === 'GymFloor') mat.color.copy(floorColor);
+          if (mat.name === 'WallFinish') mat.color.copy(wallColor);
+        }
+      }
+    });
+  }
   if (w.mode !== setting.mode) {
     const edit = setting.mode === 'editor';
     const fromPosition = w.camera.position.clone(), fromTarget = w.currentTarget.clone();
@@ -360,6 +486,17 @@ export function mountGymScene(stage) {
       world.camera.lookAt(world.restTarget);
       world.currentTarget.copy(world.restTarget);
       world.mode = 'standard';
+      world.modelPromise = loadGymModel('./ground-gym.glb').then(model => {
+        if (!world) return;
+        world.model = model;
+        world.room.visible = false;
+        world.roof.visible = false;
+        world.floorParts.visible = false;
+        world.decor.visible = false;
+        world.editorPads.visible = false;
+        world.scene.add(model);
+        if (world.host?.isConnected) applySettings(world.host.closest('.gs-scene') || world.host);
+      }).catch(error => console.warn('Blender gym model unavailable; using the built-in Three.js fallback.', error));
       requestAnimationFrame(animate);
     }
     if (world.host !== stage) {

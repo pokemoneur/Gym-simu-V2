@@ -1,0 +1,433 @@
+import bpy
+import math
+import sys
+from mathutils import Vector
+
+OUT = r'C:\Users\Dell\Documents\Codex\2026-11-15\r\GymSimu V2'
+
+def material(name, color, roughness=.35, metallic=0.0, emission=None, emission_strength=0.0, clearcoat=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get('Principled BSDF')
+    bsdf.inputs['Base Color'].default_value = (*color, 1)
+    bsdf.inputs['Roughness'].default_value = roughness
+    bsdf.inputs['Metallic'].default_value = metallic
+    if 'Coat Weight' in bsdf.inputs:
+        bsdf.inputs['Coat Weight'].default_value = clearcoat
+        bsdf.inputs['Coat Roughness'].default_value = .18
+    if emission:
+        bsdf.inputs['Emission Color'].default_value = (*emission, 1)
+        bsdf.inputs['Emission Strength'].default_value = emission_strength
+    return mat
+
+def cube(name, loc, size, mat, bevel=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(mat)
+    if bevel:
+        mod = obj.modifiers.new('Soft machined edges', 'BEVEL')
+        mod.width = bevel
+        mod.segments = 3
+        mod.profile = .5
+        normal = obj.modifiers.new('Weighted corner normals', 'WEIGHTED_NORMAL')
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.ops.object.modifier_apply(modifier=normal.name)
+    return obj
+
+def join(name, objects):
+    objects = [o for o in objects if o and o.name in bpy.context.scene.objects]
+    if len(objects) == 1:
+        objects[0].name = name
+        return objects[0]
+    if not objects:
+        return None
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.join()
+    objects[0].name = name
+    return objects[0]
+
+def feature_tag(objects, feature, value=None):
+    for obj in objects:
+        if not obj:
+            continue
+        obj['feature'] = feature
+        if value is not None:
+            obj['variant'] = value
+    return objects
+
+def area_light(name, loc, power, color, size, target):
+    data = bpy.data.lights.new(name, 'AREA')
+    data.energy = power
+    data.color = color
+    data.shape = 'RECTANGLE'
+    data.size = size
+    data.size_y = size * .72
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    obj.rotation_euler = (Vector(target) - obj.location).to_track_quat('-Z', 'Y').to_euler()
+    return obj
+
+def disk_half(name, x, y, z, radius, upper, mat, vertical=False):
+    # Fan mesh with its face in XY (floor) or XZ (wall/sign).
+    steps = 36
+    start, end = (0, math.pi) if upper else (math.pi, 2 * math.pi)
+    verts = [(x, y, z)]
+    for i in range(steps + 1):
+        a = start + (end - start) * i / steps
+        px, py = x + radius * math.cos(a), z + radius * math.sin(a)
+        verts.append((px, y, py) if vertical else (px, y + radius * math.sin(a), z))
+    faces = [(0, i + 1, i + 2) for i in range(steps)]
+    mesh = bpy.data.meshes.new(name + ' mesh')
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+def ring(name, loc, major, minor, mat, vertical=False):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=64, minor_segments=12, location=loc)
+    obj = bpy.context.object
+    obj.name = name
+    if vertical:
+        obj.rotation_euler[0] = math.pi / 2
+    obj.data.materials.append(mat)
+    return obj
+
+def ball_mark(name, x, y, z, radius, vertical=False):
+    disk_half(name + ' red', x, y, z, radius, True, red, vertical)
+    disk_half(name + ' ivory', x, y - .002 if vertical else y, z, radius, False, ivory, vertical)
+    if vertical:
+        ring(name + ' outline', (x, y - .015, z), radius, radius * .075, charcoal, True)
+        cube(name + ' center bar', (x, y - .025, z), (radius * 1.98, radius * .12, radius * .13), charcoal, radius * .035)
+        ring(name + ' center ring', (x, y - .04, z), radius * .25, radius * .075, charcoal, True)
+        disk_half(name + ' center button', x, y - .052, z, radius * .17, True, ivory, True)
+    else:
+        ring(name + ' outline', (x, y, z + .012), radius, radius * .075, charcoal)
+        cube(name + ' center bar', (x, y, z + .025), (radius * 1.98, radius * .12, radius * .13), charcoal, radius * .035)
+        ring(name + ' center ring', (x, y, z + .04), radius * .25, radius * .075, charcoal)
+        disk_half(name + ' center button', x, y, z + .055, radius * .17, True, ivory)
+
+def leaf(name, center, length, width, angle, mat):
+    # Curved, pointed leaf strip with a raised center vein.
+    verts = [(-width * .5, 0, 0), (width * .5, 0, 0),
+             (-width * .37, length * .35, length * .07), (width * .37, length * .35, length * .07),
+             (0, length, length * .015), (0, length * .35, length * .18)]
+    faces = [(0, 2, 5), (2, 4, 5), (5, 4, 3), (5, 3, 1)]
+    mesh = bpy.data.meshes.new(name + ' mesh')
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.location = center
+    obj.rotation_euler[2] = angle
+    obj.modifiers.new('Leaf normals', 'WEIGHTED_NORMAL')
+    return obj
+
+def plant(name, x, y, scale=1.0):
+    pot = cube(name + ' Planter', (x, y, .43 * scale), (.9 * scale, .9 * scale, .82 * scale), porcelain, .08 * scale)
+    cube(name + ' Soil', (x, y, .86 * scale), (.72 * scale, .72 * scale, .07 * scale), soil)
+    leaves = []
+    for tier, count in [(0, 8), (1, 7), (2, 5)]:
+        base = .9 * scale + tier * .43 * scale
+        for i in range(count):
+            angle = 2 * math.pi * i / count + tier * .29
+            length = (1.25 - tier * .12) * scale
+            cx = x + math.cos(angle) * (.25 + tier * .06) * scale
+            cy = y + math.sin(angle) * (.25 + tier * .06) * scale
+            leaves.append(leaf(name + ' Leaf', (cx, cy, base), length, .32 * scale, angle,
+                               foliage[(i + tier) % len(foliage)]))
+    return pot, leaves
+
+def banner(name, x, y, top, width, height):
+    # Fabric with subtle folds, hung on the back wall facing the entrance.
+    cols, rows = 12, 14
+    verts, faces = [], []
+    for row in range(rows + 1):
+        v = row / rows
+        for col in range(cols + 1):
+            u = col / cols
+            fold = math.sin(u * math.pi * 6) * .035
+            verts.append((x + (u - .5) * width, y - fold, top - v * height))
+    for row in range(rows):
+        for col in range(cols):
+            a = row * (cols + 1) + col
+            faces.append((a, a + 1, a + cols + 2, a + cols + 1))
+    mesh = bpy.data.meshes.new(name + ' cloth mesh')
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(banner_red)
+    mesh.materials.append(banner_gold)
+    obj = bpy.data.objects.new(name + ' Banner', mesh)
+    bpy.context.collection.objects.link(obj)
+    obj['feature'] = 'banner'
+    # Fine gold edging and a centered Poké emblem provide dimensional trim.
+    cube(name + ' Banner Top Rail', (x, y - .05, top + .045), (width * 1.03, .12, .09), gold, .025)
+    cube(name + ' Banner Bottom Rail', (x, y - .05, top - height), (width * .9, .06, .045), gold, .018)
+    ball_mark(name + ' Emblem', x, y - .09, top - height * .38, width * .26, True)
+    return obj
+
+def create_scene():
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.object.delete(use_global=False)
+    for datablocks in (bpy.data.materials, bpy.data.meshes, bpy.data.curves, bpy.data.lights, bpy.data.cameras):
+        for block in list(datablocks):
+            if block.users == 0:
+                datablocks.remove(block)
+
+    global ivory, charcoal, graphite, red, red_dark, gold, porcelain, soil, foliage, banner_red, banner_gold, floor, court, glow
+    ivory = material('Ivory Ceramic', (.89, .85, .83), .24, .12, clearcoat=.3)
+    charcoal = material('Graphite Enamel', (.075, .085, .115), .24, .38, clearcoat=.35)
+    graphite = material('Structural Graphite', (.12, .13, .17), .32, .25, clearcoat=.22)
+    red = material('Pokeball Scarlet', (.78, .025, .055), .19, .22, clearcoat=.58)
+    red_dark = material('Deep Scarlet Trim', (.43, .018, .035), .24, .27, clearcoat=.35)
+    gold = material('Warm Brass', (.88, .53, .16), .24, .58, clearcoat=.3)
+    porcelain = material('Planter Porcelain', (.83, .8, .81), .2, .08, clearcoat=.45)
+    soil = material('Planter Soil', (.16, .105, .07), .92)
+    foliage = [material('Leaf Emerald', (.035, .27, .095), .45), material('Leaf Green', (.07, .4, .12), .42), material('Leaf Lime', (.22, .49, .12), .4)]
+    banner_red = material('Banner Red Cloth', (.68, .035, .065), .72)
+    banner_gold = material('Banner Brass Detail', (.94, .64, .2), .36, .34)
+    floor = material('GymFloor', (.47, .45, .52), .23, .12, clearcoat=.42)
+    court = material('CourtSurface', (.56, .008, .028), .2, .12, clearcoat=.48)
+    glow = material('Warm Luminous Glass', (1, .84, .58), .15, .12, (1, .58, .22), 3.2)
+    wall = material('WallFinish', (.72, .66, .67), .48, .04)
+
+    # Brushed porcelain floor: individual inset tiles preserve the reference grid.
+    cube('Floor Slab', (0, 0, -.26), (20.2, 22.2, .5), floor)
+    tiles = []
+    for ix, x in enumerate(range(-9, 10, 2)):
+        for iy, y in enumerate(range(-10, 11, 2)):
+            if abs(x) < 6 and -5 <= y <= 3:
+                continue
+            tiles.append(cube('Floor Tile', (x, y, .015), (1.94, 1.94, .055), floor))
+    join('Floor Tile Field', tiles)
+
+    # Fixed red tournament court, beveled edge, inset markings, tile scoring.
+    cube('Court Foundation', (0, -1.05, .09), (12.25, 8.35, .18), charcoal, .09)
+    cube('Court Brass Reveal', (0, -1.05, .19), (12.08, 8.18, .045), gold, .025)
+    cube('Court Surface', (0, -1.05, .23), (11.88, 7.98, .055), court, .025)
+    court_tiles = []
+    for x in range(-5, 6):
+        court_tiles.append(cube('Court Tile Score', (x, -1.05, .261), (.012, 7.85, .004), red_dark))
+    for y in range(-4, 3):
+        court_tiles.append(cube('Court Tile Score', (0, y - 1.05, .262), (11.75, .012, .004), red_dark))
+    join('Court Tile Inlays', court_tiles)
+    # Thin, crisp competition lines on the lacquered court.
+    white = material('Court Porcelain Markings', (.97, .91, .9), .19, .12, clearcoat=.2)
+    # Solid top-face line strips avoid a filled rectangle and stay crisp in both cameras.
+    for x in [-5.62, 5.62]: cube('Court Boundary Side', (x, -1.05, .276), (.07, 7.23, .012), white)
+    for y in [-4.66, 2.56]: cube('Court Boundary End', (0, y, .276), (11.3, .07, .012), white)
+    cube('Court Center Line', (0, -1.05, .282), (.045, 7.15, .012), white)
+    ring('Court Center Circle', (0, -1.05, .30), 1.25, .045, white)
+    ball_mark('Court Emblem', 0, -1.05, .318, .83)
+    for x in [-4.3, 4.3]:
+        for y in [-3.35, 1.25]:
+            ring('Battle Position Outer', (x, y, .30), .88, .07, gold)
+            ring('Battle Position Cyan', (x, y, .32), .72, .035, material('Cyan Platform Glow', (.12, .8, 1), .2, .1, (.0, .7, 1), 2.1))
+
+    # Architectural shell and warm inset back-wall panels.
+    cube('Rear Shell', (0, 10.85, 3.9), (20.6, .65, 7.8), charcoal)
+    cube('Left Shell', (-10.15, 0, 3.9), (.55, 22, 7.8), charcoal)
+    cube('Right Shell', (10.15, 0, 3.9), (.55, 22, 7.8), charcoal)
+    cube('Back Wall Warm Panels', (0, 10.48, 3.55), (19.9, .12, 4.15), wall)
+    for x in [-8.0, -5.3, -2.6, 2.6, 5.3, 8.0]:
+        cube('Back Wall Panel Recess', (x, 10.385, 3.45), (2.36, .055, 3.35), ivory, .035)
+    cube('Back Wall Red Lower Band', (0, 10.34, 1.13), (20, .22, .76), red)
+    cube('Back Wall Red Header Band', (0, 10.34, 6.05), (20, .24, .48), red)
+    cube('Back Wall Brass Lower Line', (0, 10.20, 1.53), (19.82, .045, .05), gold)
+    cube('Back Wall Brass Header Line', (0, 10.20, 5.78), (19.82, .045, .05), gold)
+    piers = []
+    for x in [-9.2, -6.5, -3.8, 3.8, 6.5, 9.2]:
+        piers.append(cube('Back Wall Pier', (x, 10.14, 3.55), (.58, .52, 6.35), graphite, .045))
+        cube('Pier Brass Inlay', (x, 9.86, 3.55), (.055, .025, 5.95), gold)
+    join('Back Wall Structural Piers', piers)
+
+    # Side-wall panels, repeated sconces and continuous red championship stripe.
+    cube('Left Wall Warm Insets', (-9.83, 0, 3.48), (.08, 19.8, 4.15), wall)
+    cube('Right Wall Warm Insets', (9.83, 0, 3.48), (.08, 19.8, 4.15), wall)
+    for side in [-1, 1]:
+        cube('Side Wall Red Band', (side * 9.70, 0, 1.12), (.18, 21.7, .74), red)
+        for y in [-8.0, -4.0, 0.0, 4.0, 8.0]:
+            cube('Side Wall Recess', (side * 9.68, y, 3.5), (.22, .12, 4.6), ivory, .04)
+            cube('Side Wall Pier', (side * 9.52, y - 1.15, 3.6), (.5, .42, 6.1), graphite, .04)
+            cube('Wall Sconce Frame', (side * 9.34, y, 3.55), (.13, .48, 1.28), charcoal, .07)
+            cube('Wall Sconce Glass', (side * 9.25, y, 3.55), (.075, .30, 1.03), glow, .04)
+            data = bpy.data.lights.new('Wall Sconce Glow', 'POINT')
+            data.energy = 120
+            data.color = (1.0, .64, .32)
+            data.shadow_soft_size = 1.0
+            obj = bpy.data.objects.new('Wall Sconce Glow', data)
+            bpy.context.collection.objects.link(obj)
+            obj.location = (side * 8.85, y, 3.55)
+
+    # Back-wall illuminated league screen with a true 3D Poké-style emblem.
+    cube('League Screen Housing', (0, 10.0, 5.12), (5.95, .52, 2.75), charcoal, .15)
+    screen = material('League Screen Scarlet Glass', (.78, .018, .045), .17, .16, (.78, .012, .035), .42, .45)
+    cube('League Screen', (0, 9.72, 5.12), (5.45, .05, 2.25), screen, .08)
+    cube('Screen Brass Top', (0, 9.68, 6.30), (5.42, .07, .07), gold, .025)
+    ball_mark('League Screen Emblem', 0, 9.65, 5.12, .84, True)
+    for x in [-3.4, 3.4]:
+        cube('Vertical Warm Sconce', (x, 10.12, 3.75), (.35, .25, 1.65), glow, .1)
+        data = bpy.data.lights.new('Back Sconce', 'AREA')
+        data.energy = 90
+        data.color = (1.0, .67, .38)
+        data.shape = 'RECTANGLE'
+        data.size = .4
+        obj = bpy.data.objects.new('Back Sconce', data)
+        bpy.context.collection.objects.link(obj)
+        obj.location = (x, 9.8, 3.75)
+        obj.rotation_euler = (math.pi / 2, 0, 0)
+
+    # Four draped red-and-gold league banners on the rear wall.
+    banner_objects = []
+    for x in [-7.8, -4.8, 4.8, 7.8]:
+        made = set(bpy.context.scene.objects)
+        banner('League', x, 10.0, 5.7, 1.15, 3.55)
+        banner_objects.extend(o for o in bpy.context.scene.objects if o not in made)
+    feature_tag(banner_objects, 'banner')
+
+    # Upholstered benches, distinct replaceable furniture sets, and lush planters.
+    def bench(x, y, style='bench'):
+        parts = []
+        parts.append(cube(style + ' Seat', (x, y, .72), (2.35, .76, .2), charcoal, .08))
+        parts.append(cube(style + ' Cushion', (x, y - .015, .86), (2.2, .66, .13), ivory, .06))
+        for dx in [-.94, .94]:
+            parts.append(cube(style + ' Leg', (x + dx, y, .36), (.12, .57, .12), gold, .025))
+        join(style + ' Bench', parts)
+    furniture = []
+    for side in [-1, 1]:
+        for y in [-7.2, -1.0, 6.2]:
+            if y < 0:
+                before = set(bpy.context.scene.objects)
+                bench(side * 8.15, y, 'FurnishingBench')
+                furniture.extend(o for o in bpy.context.scene.objects if o not in before)
+                furniture[-1]['feature'] = 'furniture'; furniture[-1]['variant'] = 'bench'
+            else:
+                before = set(bpy.context.scene.objects)
+                bench(side * 8.15, y, 'FurnishingSeats')
+                furniture.extend(o for o in bpy.context.scene.objects if o not in before)
+                furniture[-1]['feature'] = 'furniture'; furniture[-1]['variant'] = 'seat'
+        table_parts = [cube('FurnishingTable Top', (side * 8.15, 6.2, .92), (2.25, .92, .16), graphite, .07)]
+        for dx in [-.88, .88]:
+            for dy in [-.30, .30]:
+                table_parts.append(cube('FurnishingTable Leg', (side * 8.15 + dx, 6.2 + dy, .47), (.11, .11, .82), gold, .025))
+        table_obj = join('FurnishingTable Display', table_parts)
+        table_obj['feature'] = 'furniture'; table_obj['variant'] = 'table'
+    for obj in furniture:
+        obj['feature'] = 'furniture'
+
+    plants = []
+    for side in [-1, 1]:
+        for y, scale in [(-8.1, 1.0), (7.4, .94)]:
+            before = set(bpy.context.scene.objects)
+            plant('Gym Planter', side * 8.15, y, scale)
+            plants.extend(o for o in bpy.context.scene.objects if o not in before)
+    join('Gym Planters and Foliage', plants)
+
+    # Entry podium and polished red threshold in the foreground.
+    cube('Entry Pedestal Base', (0, -9.4, .19), (4.15, 1.65, .38), graphite, .12)
+    cube('Entry Pedestal Top', (0, -9.4, .42), (3.85, 1.38, .12), red, .06)
+    cube('Entry Pedestal Brass Inlay', (0, -9.4, .49), (3.54, 1.12, .025), gold, .025)
+    cube('Entry Pedestal Center', (0, -9.4, .51), (3.42, 1.0, .04), red_dark, .02)
+
+    # Ceiling, red structural beams and luminous panels; hidden in overhead editor.
+    roof = bpy.data.objects.new('CeilingStructure', None)
+    bpy.context.collection.objects.link(roof)
+    roof['feature'] = 'ceiling'
+    ceiling_parts = [cube('Ceiling', (0, 0, 7.9), (20.5, 22.5, .4), graphite)]
+    for y in [-8, -4, 0, 4, 8]:
+        ceiling_parts.append(cube('Red Ceiling Beam', (0, y, 7.55), (20, .28, .32), red, .06))
+    for x in [-8, -4, 0, 4, 8]:
+        ceiling_parts.append(cube('Red Ceiling Beam', (x, 0, 7.55), (.32, 22, .28), red, .06))
+    for x in [-7, -3.5, 0, 3.5, 7]:
+        for y in [-6, 0, 6]:
+            if abs(x) != 7 or abs(y) != 6:
+                ceiling_parts.append(cube('Ceiling Dark Panel', (x, y, 7.31), (2.9, 3.55, .08), graphite, .045))
+    lamps = []
+    for x in [-7, -3.5, 0, 3.5, 7]:
+        for y in [-6, 0, 6]:
+            lamps.append(cube('Ceiling Warm Light', (x, y, 7.30), (1.15, .92, .13), glow, .15))
+            data = bpy.data.lights.new('Ceiling Softbox', 'AREA')
+            data.energy = 260
+            data.color = (1.0, .78, .58)
+            data.shape = 'RECTANGLE'
+            data.size = 2.2
+            data.size_y = 1.4
+            obj = bpy.data.objects.new('Ceiling Softbox', data)
+            bpy.context.collection.objects.link(obj)
+            obj.location = (x, y, 7.0)
+    joined_roof = join('Ceiling and Light Panels', ceiling_parts + lamps)
+    if joined_roof:
+        joined_roof.parent = roof
+
+    # Editor-only cyan platforms and overhead room view landmarks.
+    pads = bpy.data.objects.new('EditorPads', None)
+    bpy.context.collection.objects.link(pads)
+    pads['feature'] = 'editor-pads'
+    pad_mat = material('Pad Carbon', (.12, .19, .26), .24, .46, clearcoat=.38)
+    cyan = material('Cyan Neon', (.08, .74, 1.0), .18, .22, (.0, .67, 1.0), 3.5)
+    pad_objects = []
+    for x in [-4.3, 4.3]:
+        for y in [-3.35, 1.25]:
+            bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=.95, depth=.15, location=(x, y, .40))
+            pad = bpy.context.object
+            pad.name = 'Cyan Editor Platform'
+            pad.data.materials.append(pad_mat)
+            pad_objects.append(pad)
+            pad_objects.append(ring('Cyan Platform Ring', (x, y, .49), .79, .055, cyan))
+            pad_objects.append(ring('Platform Inner Ring', (x, y, .50), .58, .018, ivory))
+    joined_pads = join('Editor Platform Set', pad_objects)
+    if joined_pads:
+        joined_pads.parent = pads
+        joined_pads['feature'] = 'editor-pads'
+    # Soft studio lighting, glossy-floor reflections, and warm wall bounce.
+    area_light('Entrance Key Softbox', (0, -4, 11), 1900, (1.0, .83, .68), 10, (0, 0, 0))
+    area_light('Cool Floor Fill', (-8, -2, 6), 1000, (.67, .78, 1.0), 8, (0, 0, 1))
+    area_light('Back Wall Gold Wash', (0, 7, 7), 1700, (1.0, .54, .33), 8, (0, 10, 3))
+    area_light('Court Front Strip', (0, -7, 5), 1100, (1.0, .73, .55), 7, (0, -1, 0))
+
+    # Blender preview camera, useful when opening the editable source file.
+    bpy.ops.object.camera_add(location=(0, -22.5, 7.0))
+    cam = bpy.context.object
+    cam.name = 'Gym Resting Camera Preview'
+    cam.rotation_euler = (Vector((0, 0.0, 3.1)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    cam.data.lens = 44
+    bpy.context.scene.camera = cam
+    cam.data.type = 'PERSP'
+    cam.data.dof.use_dof = False
+
+    world = bpy.context.scene.world or bpy.data.worlds.new('Gym World')
+    bpy.context.scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (.31, .33, .4, 1)
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .34
+    scene = bpy.context.scene
+    scene.render.engine = 'CYCLES'
+    scene.cycles.samples = 32
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = 900
+    scene.render.resolution_percentage = 100
+    scene.view_settings.view_transform = 'AgX'
+    scene.render.image_settings.file_format = 'PNG'
+    scene.render.filepath = OUT + '/gym-room-preview.png'
+    return scene
+
+scene = create_scene()
+bpy.ops.export_scene.gltf(filepath=OUT + '/ground-gym.glb', export_format='GLB', export_apply=True,
+                          export_materials='EXPORT', export_lights=False, export_cameras=False,
+                          export_texcoords=True, export_normals=True, export_yup=True, export_extras=True)
+bpy.data.objects['EditorPads'].hide_render = True
+bpy.data.objects['EditorPads'].hide_viewport = True
+bpy.ops.wm.save_as_mainfile(filepath=OUT + '/ground-gym.blend')
+if '--render' in sys.argv:
+    scene.cycles.samples = 12
+    scene.render.resolution_x = 1200
+    scene.render.resolution_y = 675
+    bpy.ops.render.render(write_still=True)
