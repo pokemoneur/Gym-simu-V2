@@ -30,8 +30,8 @@
 </head>
 <body>
   <main class="shell">
-    <header><a class="brand" href="./">GYMSIMU <small>VERSION 2 · ENVIRONMENT PREVIEW</small></a><span class="tag">G2 · REFERENCE ART</span></header>
-    <section class="intro"><div><h1>Ground Gym · G2</h1><p>Reference artwork at each view, with a moving camera transition between them.</p></div><a href="./">Return to GymSimu →</a></section>
+    <header><a class="brand" href="./">GYMSIMU <small>VERSION 2 · ENVIRONMENT PREVIEW</small></a><span class="tag">G2 · BLENDER MODEL</span></header>
+    <section class="intro"><div><h1>Ground Gym · G2</h1><p>Blender-built gym room with a moving camera transition between the reference views.</p></div><a href="./">Return to GymSimu →</a></section>
     <nav class="controls" aria-label="Gym camera views">
       <button class="active" type="button" data-mode="standard">Resting view</button>
       <button type="button" data-mode="editor">Overhead editor</button>
@@ -44,7 +44,7 @@
     <div class="status"><span><i class="dot"></i><strong id="view-name">Resting view</strong> · same room and fixed battlefield</span><span id="load-status">Loading the G2 Blender model…</span></div>
   </main>
   <script type="module">
-    import { mountGymScene } from './gym-three-scene.js?v=g2-gemini-cutaway-20261210';
+    import { mountGymScene } from './gym-three-scene.js?v=g2-blender-builder-20261210';
     const scene = document.getElementById('gym-view');
     const host = scene.querySelector('.gs-three-host');
     const status = document.getElementById('load-status');

@@ -418,9 +418,9 @@ function buildWorld() {
   return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, courtMaterial, bannerMaterial: banner, glowMaterial: glassMaterial, key, fill,
     model: null, modelPromise: null,
     currentTarget: new THREE.Vector3(0, 1.8, 0), mode: null, transition: null, host: null, resizeObserver: null,
-    // Straight-on resting angle follows the supplied G1 gym reference.
-    restPosition: new THREE.Vector3(0, 3.55, 15.0), restTarget: new THREE.Vector3(0, 2.4, -0.2),
-    editPosition: new THREE.Vector3(0, 24.5, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
+    // Rest from G2’s open entrance, then rise over the room for editing.
+    restPosition: new THREE.Vector3(0, 4.0, -16.4), restTarget: new THREE.Vector3(0, 1.55, 0),
+    editPosition: new THREE.Vector3(0, 18.6, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
 }
 
 function animate(now) {
@@ -461,6 +461,7 @@ function settingsFor(stage) {
     light: Number(style.getPropertyValue('--gs-light').trim()) || 1,
     furniture: select('furniture') || 'bench',
     banner: select('banner') !== 'no',
+    plants: select('plants') !== 'no',
     mode: stage.classList.contains('gs-editor') ? 'editor' : 'standard'
   };
 }
@@ -509,6 +510,7 @@ function applySettings(stage) {
       if (object.userData.feature === 'editor-pads') object.visible = setting.mode === 'editor';
       if (object.userData.feature === 'furniture') object.visible = object.userData.variant === setting.furniture;
       if (object.userData.feature === 'banner') object.visible = setting.banner;
+      if (object.userData.feature === 'plant') object.visible = setting.plants;
       if (object.isMesh) {
         const mats = Array.isArray(object.material) ? object.material : [object.material];
         for (const mat of mats) {
@@ -564,7 +566,7 @@ export function mountGymScene(stage) {
       world.mode = 'standard';
       // The deployed site uses long-lived static asset caching. Keep the model URL
       // versioned with the scene so browsers don't silently reuse the old room.
-      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-save-recovery-20261210').then(model => {
+      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-blender-builder-20261210').then(model => {
         if (!world) return;
         world.model = model;
         world.room.visible = false;
