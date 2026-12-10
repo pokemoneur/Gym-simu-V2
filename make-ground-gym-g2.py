@@ -446,6 +446,7 @@ def create_scene():
         destination.objects.link(obj)
 
     # Blender preview camera, useful when opening the editable source file.
+    # Straight-on resting angle matches the supplied G1 resting PNG.
     bpy.ops.object.camera_add(location=(0, -15.0, 3.55))
     cam = bpy.context.object
     cam.name = 'Gym Resting Camera Preview'
@@ -455,11 +456,13 @@ def create_scene():
     bpy.context.scene.camera = cam
     cam.data.type = 'PERSP'
     cam.data.dof.use_dof = False
-    # Keep the supplied artwork packed into the editable Blender file as the
-    # resting-camera reference while the actual room remains fully modeled.
-    reference_art = bpy.data.images.load(OUT + '/ground-g2-resting-reference.png', check_existing=True)
-    reference_art.name = 'Reference Art - G1 Resting Gym Angle'
+    # Pack the requested G1 resting angle and the G2 cutaway art for reference.
+    reference_art = bpy.data.images.load(OUT + '/ground-g2-resting-angle-reference.png', check_existing=True)
+    reference_art.name = 'Reference Art - G1 Straight-On Resting Angle'
     reference_art.pack()
+    cutaway_art = bpy.data.images.load(OUT + '/ground-g2-cutaway-reference.jpeg', check_existing=True)
+    cutaway_art.name = 'Reference Art - G2 Open Top Cutaway'
+    cutaway_art.pack()
     cam_ref = cam.data.background_images.new()
     cam_ref.image = reference_art
     cam_ref.alpha = .55
@@ -527,8 +530,9 @@ if '--render' in sys.argv or '--render-rest-only' in sys.argv:
         pads.hide_render = True
         overhead = bpy.data.objects['Gym Overhead Camera Preview']
         scene.camera = overhead
-        ceiling = bpy.data.objects['Gym_Ceiling']
-        ceiling_parts = [ceiling, *ceiling.children_recursive]
+        # Open the roof for a clear editor shot, then restore it for resting.
+        ceiling_root = bpy.data.objects.get('Gym_Ceiling')
+        ceiling_parts = [ceiling_root, *ceiling_root.children_recursive] if ceiling_root else []
         for part in ceiling_parts:
             part.hide_render = True
         scene.render.filepath = OUT + '/ground-gym-g2-overhead.png'
@@ -544,6 +548,7 @@ if '--render' in sys.argv or '--render-rest-only' in sys.argv:
         pads.hide_render = True
         for part in ceiling_parts:
             part.hide_render = False
+            part.hide_viewport = False
         scene.camera = rest_camera
         scene.render.filepath = OUT + '/gym-g2-preview.png'
         shutil.copyfile(rest_path, scene.render.filepath)

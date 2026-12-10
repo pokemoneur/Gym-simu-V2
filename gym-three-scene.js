@@ -418,6 +418,7 @@ function buildWorld() {
   return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, courtMaterial, bannerMaterial: banner, glowMaterial: glassMaterial, key, fill,
     model: null, modelPromise: null,
     currentTarget: new THREE.Vector3(0, 1.8, 0), mode: null, transition: null, host: null, resizeObserver: null,
+    // Straight-on resting angle follows the supplied G1 gym reference.
     restPosition: new THREE.Vector3(0, 3.55, 15.0), restTarget: new THREE.Vector3(0, 2.4, -0.2),
     editPosition: new THREE.Vector3(0, 24.5, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
 }
@@ -483,6 +484,7 @@ function applySettings(stage) {
   w.fill.intensity = 45 * setting.light;
   w.key.color.set(toneColor);
   w.fill.color.set(toneColor);
+  // Match the supplied enclosed resting view; open the roof for editing.
   w.roof.visible = setting.mode !== 'editor';
   w.editorPads.visible = setting.mode === 'editor';
   w.decor.children.forEach(item => {
@@ -562,11 +564,11 @@ export function mountGymScene(stage) {
       world.mode = 'standard';
       // The deployed site uses long-lived static asset caching. Keep the model URL
       // versioned with the scene so browsers don't silently reuse the old room.
-      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-g1-reference-colors-20261210').then(model => {
+      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-g1-resting-angle-20261210').then(model => {
         if (!world) return;
         world.model = model;
         world.room.visible = false;
-        world.roof.visible = false;
+        world.roof.visible = true;
         world.floorParts.visible = false;
         world.decor.visible = false;
         world.editorPads.visible = false;
