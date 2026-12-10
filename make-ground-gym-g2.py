@@ -186,21 +186,21 @@ def create_scene():
 
     global ivory, charcoal, graphite, red, red_dark, gold, porcelain, soil, foliage, banner_red, banner_gold, floor, court, glow
     # Cool blue-gray alloy and white LED palette from the supplied red-accent art.
-    ivory = material('Frosted Silver Ceramic', (.69, .76, .9), .22, .16, clearcoat=.38)
+    ivory = material('Frosted Silver Ceramic', (.82, .86, .96), .22, .16, clearcoat=.38)
     charcoal = material('Midnight Blue Enamel', (.055, .071, .12), .22, .42, clearcoat=.42)
-    graphite = material('Blue Steel Structure', (.16, .19, .28), .3, .32, clearcoat=.28)
-    red = material('Pokeball Scarlet', (.67, .018, .052), .18, .24, clearcoat=.62)
-    red_dark = material('Deep Scarlet Trim', (.34, .012, .038), .24, .28, clearcoat=.4)
+    graphite = material('Blue Steel Structure', (.25, .30, .42), .3, .32, clearcoat=.28)
+    red = material('Pokeball Scarlet', (.82, .02, .04), .18, .18, clearcoat=.62)
+    red_dark = material('Deep Scarlet Trim', (.46, .01, .025), .24, .28, clearcoat=.4)
     gold = material('Satin Titanium Accent', (.54, .64, .82), .2, .62, clearcoat=.35)
-    porcelain = material('Pale Blue Porcelain', (.72, .78, .9), .2, .1, clearcoat=.48)
+    porcelain = material('Pale Blue Porcelain', (.86, .88, .96), .2, .1, clearcoat=.48)
     soil = material('Planter Soil', (.16, .105, .07), .92)
     foliage = [material('Leaf Emerald', (.035, .27, .095), .45), material('Leaf Green', (.07, .4, .12), .42), material('Leaf Lime', (.22, .49, .12), .4)]
-    banner_red = material('Banner Red Cloth', (.58, .012, .047), .7)
+    banner_red = material('Banner Red Cloth', (.72, .018, .04), .7)
     banner_gold = material('Banner Silver Stitching', (.78, .83, .95), .3, .38)
-    floor = material('GymFloor', (.34, .39, .53), .18, .18, clearcoat=.55)
-    court = material('CourtSurface', (.48, .012, .056), .17, .16, clearcoat=.62)
-    glow = material('Cool White Luminous Glass', (.82, .91, 1), .12, .08, (.55, .76, 1), 4.2)
-    wall = material('WallFinish', (.39, .46, .62), .44, .08)
+    floor = material('GymFloor', (.53, .58, .69), .18, .12, clearcoat=.55)
+    court = material('CourtSurface', (.82, .035, .065), .17, .12, clearcoat=.62)
+    glow = material('Cool White Luminous Glass', (.94, .96, 1), .12, .04, (.78, .84, 1), 3.2)
+    wall = material('WallFinish', (.72, .78, .9), .44, .06)
 
     # Brushed porcelain floor: individual inset tiles preserve the reference grid.
     cube('Gym_Floor_Base', (0, 0, -.26), (20.2, 22.2, .5), floor)
@@ -457,8 +457,8 @@ def create_scene():
     cam.data.dof.use_dof = False
     # Keep the supplied artwork packed into the editable Blender file as the
     # resting-camera reference while the actual room remains fully modeled.
-    reference_art = bpy.data.images.load(OUT + '/ground-gym-art-source.png', check_existing=True)
-    reference_art.name = 'Reference Art - Red Futuristic Resting Angle'
+    reference_art = bpy.data.images.load(OUT + '/ground-g2-resting-reference.png', check_existing=True)
+    reference_art.name = 'Reference Art - G1 Resting Gym Angle'
     reference_art.pack()
     cam_ref = cam.data.background_images.new()
     cam_ref.image = reference_art
@@ -482,19 +482,11 @@ def create_scene():
         editor_ref.alpha = .5
         editor_ref.frame_method = 'FIT'
 
-    battle_camera_data = bpy.data.cameras.new('Gym Battle Camera')
-    battle_camera = bpy.data.objects.new('Gym Battle Camera', battle_camera_data)
-    bpy.context.scene.collection.objects.link(battle_camera)
-    battle_camera.location = (-4.2, -11.5, 2.8)
-    battle_camera.rotation_euler = (Vector((0, -.4, 1.1)) - battle_camera.location).to_track_quat('-Z', 'Y').to_euler()
-    battle_camera.data.lens = 30
-    battle_camera.data.dof.use_dof = False
-
     world = bpy.context.scene.world or bpy.data.worlds.new('Gym World')
     bpy.context.scene.world = world
     world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Color'].default_value = (.16, .2, .31, 1)
-    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .42
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (.43, .49, .63, 1)
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .58
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_EEVEE'
     scene.render.resolution_x = 1600
@@ -511,14 +503,14 @@ bpy.ops.export_scene.gltf(filepath=OUT + '/ground-gym-g2.glb', export_format='GL
                           export_texcoords=True, export_normals=True, export_yup=True, export_extras=True)
 bpy.data.objects['EditorPads'].hide_render = True
 bpy.data.objects['EditorPads'].hide_viewport = True
-if '--render' in sys.argv:
+if '--render' in sys.argv or '--render-rest-only' in sys.argv:
     # Headless preview renders use CPU Cycles because Eevee needs a display GPU;
     # restore Eevee as the saved scene's realtime engine before writing the .blend.
     scene.render.engine = 'CYCLES'
-    scene.render.resolution_x = 800
-    scene.render.resolution_y = 450
+    scene.render.resolution_x = 1024
+    scene.render.resolution_y = 576
     scene.cycles.device = 'CPU'
-    scene.cycles.samples = 8
+    scene.cycles.samples = 12
     scene.cycles.use_denoising = True
     rest_camera = bpy.data.objects['Gym Resting Camera Preview']
     scene.camera = rest_camera
@@ -526,37 +518,38 @@ if '--render' in sys.argv:
     scene.render.filepath = rest_path
     bpy.ops.render.render(write_still=True)
     rest_render = bpy.data.images.load(rest_path, check_existing=True)
-    rest_render.name = 'Reference Render - Blender Resting Angle'
+    rest_render.name = 'G2 Render - Resting Angle matched to G1 art'
     rest_render.pack()
 
-    # Render the coordinated overhead view from the same Blender room.
-    pads = bpy.data.objects['EditorPads']
-    pads.hide_render = True
-    overhead = bpy.data.objects['Gym Overhead Camera Preview']
-    scene.camera = overhead
-    ceiling = bpy.data.objects['Gym_Ceiling']
-    ceiling_parts = [ceiling, *ceiling.children_recursive]
-    for part in ceiling_parts:
-        part.hide_render = True
-    scene.render.filepath = OUT + '/ground-gym-g2-overhead.png'
-    bpy.ops.render.render(write_still=True)
-    overhead_art = bpy.data.images.get('Reference Art - Blender Overhead Layout')
-    if overhead_art:
-        overhead_art.reload()
-        overhead_art.pack()
+    if '--render' in sys.argv:
+        # Render the coordinated overhead view from the same Blender room.
+        pads = bpy.data.objects['EditorPads']
+        pads.hide_render = True
+        overhead = bpy.data.objects['Gym Overhead Camera Preview']
+        scene.camera = overhead
+        ceiling = bpy.data.objects['Gym_Ceiling']
+        ceiling_parts = [ceiling, *ceiling.children_recursive]
+        for part in ceiling_parts:
+            part.hide_render = True
+        scene.render.filepath = OUT + '/ground-gym-g2-overhead.png'
+        bpy.ops.render.render(write_still=True)
+        overhead_art = bpy.data.images.get('Reference Art - Blender Overhead Layout')
+        if overhead_art:
+            overhead_art.reload()
+            overhead_art.pack()
+        else:
+            overhead_art = bpy.data.images.load(OUT + '/ground-gym-g2-overhead.png', check_existing=True)
+            overhead_art.name = 'Reference Art - Blender Overhead Layout'
+            overhead_art.pack()
+        pads.hide_render = True
+        for part in ceiling_parts:
+            part.hide_render = False
+        scene.camera = rest_camera
+        scene.render.filepath = OUT + '/gym-g2-preview.png'
+        shutil.copyfile(rest_path, scene.render.filepath)
     else:
-        overhead_art = bpy.data.images.load(OUT + '/ground-gym-g2-overhead.png', check_existing=True)
-        overhead_art.name = 'Reference Art - Blender Overhead Layout'
-        overhead_art.pack()
-    pads.hide_render = True
-    for part in ceiling_parts:
-        part.hide_render = False
-    scene.camera = bpy.data.objects['Gym Battle Camera']
-    scene.render.filepath = OUT + '/ground-gym-g2-battle.png'
-    bpy.ops.render.render(write_still=True)
-    scene.camera = rest_camera
-    scene.render.filepath = OUT + '/gym-g2-preview.png'
-    shutil.copyfile(rest_path, scene.render.filepath)
+        scene.render.filepath = OUT + '/gym-g2-preview.png'
+        shutil.copyfile(rest_path, scene.render.filepath)
 scene.render.engine = 'BLENDER_EEVEE'
 bpy.ops.wm.save_as_mainfile(filepath=OUT + '/ground-gym-g2.blend')
 
