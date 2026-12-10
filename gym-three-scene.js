@@ -386,9 +386,10 @@ function buildWorld() {
 
   return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, key, fill,
     model: null, modelPromise: null,
-    currentTarget: new THREE.Vector3(0, 2.2, -0.9), mode: null, transition: null, host: null, resizeObserver: null,
-    restPosition: new THREE.Vector3(0, 6.3, 19.0), restTarget: new THREE.Vector3(0, 2.55, -1.0),
-    editPosition: new THREE.Vector3(0, 34, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
+    currentTarget: new THREE.Vector3(0, 1.8, 0), mode: null, transition: null, host: null, resizeObserver: null,
+    restPosition: new THREE.Vector3(0, 3.55, 15.0), restTarget: new THREE.Vector3(0, 2.4, -0.2),
+    editPosition: new THREE.Vector3(0, 21, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0),
+    battlePosition: new THREE.Vector3(-4.2, 2.8, 11.5), battleTarget: new THREE.Vector3(0, 1.1, 0.4) };
 }
 
 function animate(now) {
@@ -426,7 +427,7 @@ function settingsFor(stage) {
     light: Number(style.getPropertyValue('--gs-light').trim()) || 1,
     furniture: select('furniture') || 'bench',
     banner: select('banner') !== 'no',
-    mode: stage.classList.contains('gs-editor') ? 'editor' : 'standard'
+    mode: stage.classList.contains('gs-battle') ? 'battle' : stage.classList.contains('gs-editor') ? 'editor' : 'standard'
   };
 }
 
@@ -475,8 +476,8 @@ function applySettings(stage) {
   if (w.mode !== setting.mode) {
     const edit = setting.mode === 'editor';
     const fromPosition = w.camera.position.clone(), fromTarget = w.currentTarget.clone();
-    const toPosition = (edit ? w.editPosition : w.restPosition).clone();
-    const toTarget = (edit ? w.editTarget : w.restTarget).clone();
+    const toPosition = (setting.mode === 'editor' ? w.editPosition : setting.mode === 'battle' ? w.battlePosition : w.restPosition).clone();
+    const toTarget = (setting.mode === 'editor' ? w.editTarget : setting.mode === 'battle' ? w.battleTarget : w.restTarget).clone();
     const toUp = edit ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
     const endpoint = new THREE.PerspectiveCamera();
     endpoint.up.copy(toUp); endpoint.position.copy(toPosition); endpoint.lookAt(toTarget);
@@ -501,7 +502,7 @@ export function mountGymScene(stage) {
       world.mode = 'standard';
       // The deployed site uses long-lived static asset caching. Keep the model URL
       // versioned with the scene so browsers don't silently reuse the old room.
-      world.modelPromise = loadGymModel('./ground-gym.glb?v=g1-clean-camera-20261210').then(model => {
+      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-14m-3camera-20261210b').then(model => {
         if (!world) return;
         world.model = model;
         world.room.visible = false;

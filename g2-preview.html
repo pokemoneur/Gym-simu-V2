@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a27">
+  <title>GymSimu G2 · 3D Gym Preview</title>
+  <style>
+    :root{color-scheme:dark;font:16px/1.5 system-ui,"Segoe UI",sans-serif;background:#101722;color:#edf3fb}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -30%,#243752,#101722 62%)}
+    .shell{max-width:1480px;margin:auto;padding:28px clamp(14px,3vw,42px) 40px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}
+    .brand{font-weight:850;letter-spacing:.1em;color:#f5f7fb}.brand small{display:block;color:#aab8ca;font-size:.68rem;letter-spacing:.18em}
+    a{color:#f4c968;text-decoration:none}.tag{border:1px solid #ffffff24;background:#ffffff09;border-radius:999px;padding:7px 12px;color:#b8c5d6;font-size:.75rem;font-weight:700;letter-spacing:.08em}
+    h1{font-size:clamp(1.7rem,3vw,2.7rem);line-height:1.12;margin:0 0 8px}p{color:#b4c0d0;margin:0}
+    .intro{display:flex;align-items:end;justify-content:space-between;gap:22px;margin:0 0 20px}
+    .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:8px;border:1px solid #ffffff1b;border-radius:16px;background:#111b2a;box-shadow:0 12px 30px #0003}
+    button{border:1px solid #ffffff22;border-radius:11px;background:#1a293d;color:#dce7f4;padding:11px 16px;font:inherit;font-size:.88rem;font-weight:700;line-height:1.1;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+    button:hover{background:#263b57;transform:translateY(-1px)}button.active{background:#edbd57;color:#1c2330;border-color:#f8d888;box-shadow:0 4px 18px #edbd5733}
+    .view{position:relative;overflow:hidden;width:100%;aspect-ratio:16/9;min-height:320px;border:1px solid #ffffff29;border-radius:20px;background:#182332;box-shadow:0 25px 75px #0007;isolation:isolate}
+    .gs-three-host{position:absolute;inset:0;z-index:0;overflow:hidden}.gym-three-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0}
+    .status{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;color:#a9b8cb;font-size:.78rem}
+    .status strong{color:#dfe9f5}.dot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#edbd57;box-shadow:0 0 13px #edbd5799}
+    @media(max-width:700px){.shell{padding-top:18px}.intro{align-items:start;flex-direction:column}.view{aspect-ratio:4/3;min-height:280px}.status{align-items:start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header><a class="brand" href="./">GYMSIMU <small>VERSION 2 · ENVIRONMENT PREVIEW</small></a><span class="tag">G2 · LIVE THREE.JS SCENE</span></header>
+    <section class="intro"><div><h1>Ground Gym · G2</h1><p>One Blender-built room, viewed from three camera positions.</p></div><a href="./">Return to GymSimu →</a></section>
+    <nav class="controls" aria-label="Gym camera views">
+      <button class="active" type="button" data-mode="standard">Resting view</button>
+      <button type="button" data-mode="editor">Overhead editor</button>
+      <button type="button" data-mode="battle">Battle view</button>
+    </nav>
+    <section class="view gs-scene gs-display-three gs-standard" id="gym-view" style="--gs-floor:#66738f;--gs-wall:#4e5e7d;--gs-light:1" aria-label="Interactive 3D GymSimu G2 gym">
+      <div class="gs-three-host" aria-hidden="true"></div>
+    </section>
+    <div class="status"><span><i class="dot"></i><strong id="view-name">Resting view</strong> · same room and fixed battlefield</span><span id="load-status">Loading the G2 Blender model…</span></div>
+  </main>
+  <script type="module">
+    import { mountGymScene } from './gym-three-scene.js?v=g2-rest-angle-fix-20261210';
+    const scene = document.getElementById('gym-view');
+    const host = scene.querySelector('.gs-three-host');
+    const status = document.getElementById('load-status');
+    const viewName = document.getElementById('view-name');
+    const labels = { standard: 'Resting view', editor: 'Overhead editor', battle: 'Battle view' };
+    const observer = new MutationObserver(() => {
+      if (scene.classList.contains('gs-scene-blender-ready')) status.textContent = 'G2 Blender model loaded';
+      if (scene.classList.contains('gs-scene-model-fallback')) status.textContent = `3D fallback active: ${scene.dataset.gymModelError || 'Blender model did not load'}`;
+    });
+    observer.observe(scene, { attributes: true, attributeFilter: ['class', 'data-gym-model-error'] });
+    for (const button of document.querySelectorAll('[data-mode]')) {
+      button.addEventListener('click', () => {
+        const mode = button.dataset.mode;
+        scene.classList.remove('gs-standard', 'gs-editor', 'gs-battle');
+        scene.classList.add(mode === 'standard' ? 'gs-standard' : `gs-${mode}`);
+        for (const candidate of document.querySelectorAll('[data-mode]')) candidate.classList.toggle('active', candidate === button);
+        viewName.textContent = labels[mode];
+        mountGymScene(host);
+      });
+    }
+    try {
+      await mountGymScene(host);
+      if (!scene.classList.contains('gs-scene-blender-ready') && !scene.classList.contains('gs-scene-model-fallback')) status.textContent = 'Camera ready · waiting for Blender model';
+    } catch (error) {
+      status.textContent = `Unable to load the 3D gym: ${error.message}`;
+      console.error(error);
+    }
+  </script>
+</body>
+</html>
