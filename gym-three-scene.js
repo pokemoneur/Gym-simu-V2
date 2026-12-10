@@ -182,13 +182,13 @@ function buildWorld() {
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
   scene.add(new THREE.HemisphereLight('#f5f4ff', '#66576a', 2.35));
-  const key = new THREE.DirectionalLight('#fff2df', 3.6);
+  const key = new THREE.DirectionalLight('#e7f2ff', 3.8);
   key.position.set(-5, 11, 8); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -14; key.shadow.camera.right = 14;
   key.shadow.camera.top = 15; key.shadow.camera.bottom = -15;
   scene.add(key);
-  const fill = new THREE.PointLight('#ffad7d', 52, 32, 2);
+  const fill = new THREE.PointLight('#93c7ff', 50, 32, 2);
   fill.position.set(0, 5.2, -4); scene.add(fill);
 
   const room = new THREE.Group(); scene.add(room);
@@ -196,15 +196,15 @@ function buildWorld() {
   const decor = new THREE.Group(); room.add(decor);
   const roof = new THREE.Group(); room.add(roof);
   const editorPads = new THREE.Group(); room.add(editorPads);
-  const floorMaterial = new THREE.MeshStandardMaterial({ color: '#aaa6b0', roughness: 0.16, metalness: 0.18 });
-  const wallMaterial = new THREE.MeshStandardMaterial({ color: '#56515f', roughness: 0.66, metalness: 0.12 });
-  const wallWarm = new THREE.MeshStandardMaterial({ color: '#d8cbd0', roughness: 0.58, metalness: 0.035 });
-  const darkMaterial = new THREE.MeshStandardMaterial({ color: '#262532', roughness: 0.42, metalness: 0.28 });
-  const redMaterial = new THREE.MeshStandardMaterial({ color: '#d3283a', roughness: 0.24, metalness: 0.2 });
-  const goldMaterial = new THREE.MeshStandardMaterial({ color: '#f0bd62', roughness: 0.24, metalness: 0.42 });
-  const courtMaterial = new THREE.MeshStandardMaterial({ color: '#d62235', roughness: 0.17, metalness: 0.2 });
+  const floorMaterial = new THREE.MeshStandardMaterial({ color: '#66738f', roughness: 0.16, metalness: 0.2 });
+  const wallMaterial = new THREE.MeshStandardMaterial({ color: '#3f4a66', roughness: 0.66, metalness: 0.16 });
+  const wallWarm = new THREE.MeshStandardMaterial({ color: '#9ca9c7', roughness: 0.52, metalness: 0.08 });
+  const darkMaterial = new THREE.MeshStandardMaterial({ color: '#202a40', roughness: 0.4, metalness: 0.32 });
+  const redMaterial = new THREE.MeshStandardMaterial({ color: '#b41c38', roughness: 0.22, metalness: 0.22 });
+  const goldMaterial = new THREE.MeshStandardMaterial({ color: '#9aaccd', roughness: 0.22, metalness: 0.52 });
+  const courtMaterial = new THREE.MeshStandardMaterial({ color: '#a91635', roughness: 0.16, metalness: 0.2 });
   const whiteLine = new THREE.MeshStandardMaterial({ color: '#fff4f0', roughness: 0.2, metalness: 0.12, emissive: '#3b171b', emissiveIntensity: 0.12 });
-  const glassMaterial = new THREE.MeshStandardMaterial({ color: '#fff2d6', emissive: '#ffc16e', emissiveIntensity: 4.6, roughness: 0.16 });
+  const glassMaterial = new THREE.MeshStandardMaterial({ color: '#eaf5ff', emissive: '#91caff', emissiveIntensity: 4.6, roughness: 0.14 });
   const leavesMaterial = new THREE.MeshStandardMaterial({ color: '#287f48', roughness: 0.82 });
   const potMaterial = new THREE.MeshStandardMaterial({ color: '#e1dce0', roughness: 0.34 });
 
@@ -367,13 +367,14 @@ function buildWorld() {
 
   // Ceiling and red support beams are hidden during the overhead editor view.
   box(roof, 0, 7.75, 0, 20.5, 0.3, 22.5, darkMaterial);
-  for (const z of [-8, -4, 0, 4, 8]) box(roof, 0, 7.48, z, 20, 0.22, 0.35, redMaterial);
-  for (const x of [-8, -4, 0, 4, 8]) box(roof, x, 7.48, 0, 0.35, 0.22, 22, redMaterial);
-  const lampMat = new THREE.MeshStandardMaterial({ color: '#fff7e7', emissive: '#ffb768', emissiveIntensity: 4.2, roughness: 0.14 });
+  for (const z of [-8, -4, 0, 4, 8]) box(roof, 0, 7.48, z, 20, 0.22, 0.35, darkMaterial);
+  for (const x of [-8, -4, 0, 4, 8]) box(roof, x, 7.48, 0, 0.35, 0.22, 22, darkMaterial);
+  for (const z of [-8, 8]) box(roof, 0, 7.35, z, 19.8, 0.045, 0.045, redMaterial, { castShadow: false });
+  const lampMat = new THREE.MeshStandardMaterial({ color: '#eaf5ff', emissive: '#91caff', emissiveIntensity: 4.6, roughness: 0.12 });
   for (const x of [-7, -3.5, 0, 3.5, 7]) for (const z of [-6, 0, 6]) {
     box(roof, x, 7.27, z, 1.0, 0.08, 0.72, lampMat, { castShadow: false });
     if ((Math.abs(x) === 7 && Math.abs(z) === 6) || (x === 0 && z === 0)) {
-      const light = new THREE.PointLight('#ffd59b', 9, 10, 2.1);
+      const light = new THREE.PointLight('#91caff', 9, 10, 2.1);
       light.position.set(x, 6.85, z); roof.add(light);
     }
   }
@@ -405,9 +406,15 @@ function animate(now) {
     const eased = t * t * (3 - 2 * t);
     w.camera.position.lerpVectors(w.transition.fromPosition, w.transition.toPosition, eased);
     w.currentTarget.lerpVectors(w.transition.fromTarget, w.transition.toTarget, eased);
+    w.camera.quaternion.slerpQuaternions(w.transition.fromQuaternion, w.transition.toQuaternion, eased);
+    if (t >= 1) {
+      w.camera.position.copy(w.transition.toPosition);
+      w.camera.quaternion.copy(w.transition.toQuaternion);
+      w.camera.up.copy(w.transition.toUp);
+    }
     if (t >= 1) w.transition = null;
   }
-  w.camera.lookAt(w.currentTarget);
+  if (!w.transition) w.camera.lookAt(w.currentTarget);
   w.renderer.render(w.scene, w.camera);
   requestAnimationFrame(animate);
 }
@@ -429,7 +436,7 @@ function applySettings(stage) {
   const w = world, setting = settingsFor(stage);
   w.floorMaterial.color.set(setting.floor);
   w.wallMaterial.color.set(setting.wall);
-  w.wallWarm.color.set(setting.wall).lerp(new THREE.Color('#f2e7e5'), 0.58);
+  w.wallWarm.color.set(setting.wall).lerp(new THREE.Color('#dce7fa'), 0.58);
   const floorColor = new THREE.Color(setting.floor);
   [1, 0.95, 1.04, 0.9].forEach((shade, index) => w.floorTileMaterials[index].color.copy(floorColor).multiplyScalar(shade));
   w.key.intensity = 3.2 * setting.light;
@@ -447,7 +454,7 @@ function applySettings(stage) {
   }
   if (w.model) {
     const floorColor = new THREE.Color(setting.floor);
-    const wallColor = new THREE.Color(setting.wall).lerp(new THREE.Color('#f2e7e5'), 0.58);
+    const wallColor = new THREE.Color(setting.wall).lerp(new THREE.Color('#dce7fa'), 0.58);
     w.model.traverse(object => {
       if (object.userData.feature === 'ceiling') {
         object.visible = setting.mode !== 'editor';
@@ -470,9 +477,14 @@ function applySettings(stage) {
   if (w.mode !== setting.mode) {
     const edit = setting.mode === 'editor';
     const fromPosition = w.camera.position.clone(), fromTarget = w.currentTarget.clone();
+    const toPosition = (edit ? w.editPosition : w.restPosition).clone();
+    const toTarget = (edit ? w.editTarget : w.restTarget).clone();
+    const toUp = edit ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+    const endpoint = new THREE.PerspectiveCamera();
+    endpoint.up.copy(toUp); endpoint.position.copy(toPosition); endpoint.lookAt(toTarget);
     w.transition = { start: performance.now(), fromPosition, fromTarget,
-      toPosition: (edit ? w.editPosition : w.restPosition).clone(),
-      toTarget: (edit ? w.editTarget : w.restTarget).clone() };
+      fromQuaternion: w.camera.quaternion.clone(), toQuaternion: endpoint.quaternion.clone(), toUp,
+      toPosition, toTarget };
     w.mode = setting.mode;
   }
 }
@@ -488,7 +500,7 @@ export function mountGymScene(stage) {
       world.mode = 'standard';
       // The deployed site uses long-lived static asset caching. Keep the model URL
       // versioned with the scene so browsers don't silently reuse the old room.
-      world.modelPromise = loadGymModel('./ground-gym.glb?v=ground-gym-20261210').then(model => {
+      world.modelPromise = loadGymModel('./ground-gym.glb?v=arena-red-reference-20261210-v2').then(model => {
         if (!world) return;
         world.model = model;
         world.room.visible = false;

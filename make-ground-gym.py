@@ -1,6 +1,7 @@
 import bpy
 import math
 import sys
+import os
 from mathutils import Vector
 
 OUT = r'C:\Users\Dell\Documents\Codex\2026-11-15\r\GymSimu V2'
@@ -183,21 +184,22 @@ def create_scene():
                 datablocks.remove(block)
 
     global ivory, charcoal, graphite, red, red_dark, gold, porcelain, soil, foliage, banner_red, banner_gold, floor, court, glow
-    ivory = material('Ivory Ceramic', (.89, .85, .83), .24, .12, clearcoat=.3)
-    charcoal = material('Graphite Enamel', (.075, .085, .115), .24, .38, clearcoat=.35)
-    graphite = material('Structural Graphite', (.12, .13, .17), .32, .25, clearcoat=.22)
-    red = material('Pokeball Scarlet', (.78, .025, .055), .19, .22, clearcoat=.58)
-    red_dark = material('Deep Scarlet Trim', (.43, .018, .035), .24, .27, clearcoat=.35)
-    gold = material('Warm Brass', (.88, .53, .16), .24, .58, clearcoat=.3)
-    porcelain = material('Planter Porcelain', (.83, .8, .81), .2, .08, clearcoat=.45)
+    # Cool blue-gray alloy and white LED palette from the supplied red-accent art.
+    ivory = material('Frosted Silver Ceramic', (.69, .76, .9), .22, .16, clearcoat=.38)
+    charcoal = material('Midnight Blue Enamel', (.055, .071, .12), .22, .42, clearcoat=.42)
+    graphite = material('Blue Steel Structure', (.16, .19, .28), .3, .32, clearcoat=.28)
+    red = material('Pokeball Scarlet', (.67, .018, .052), .18, .24, clearcoat=.62)
+    red_dark = material('Deep Scarlet Trim', (.34, .012, .038), .24, .28, clearcoat=.4)
+    gold = material('Satin Titanium Accent', (.54, .64, .82), .2, .62, clearcoat=.35)
+    porcelain = material('Pale Blue Porcelain', (.72, .78, .9), .2, .1, clearcoat=.48)
     soil = material('Planter Soil', (.16, .105, .07), .92)
     foliage = [material('Leaf Emerald', (.035, .27, .095), .45), material('Leaf Green', (.07, .4, .12), .42), material('Leaf Lime', (.22, .49, .12), .4)]
-    banner_red = material('Banner Red Cloth', (.68, .035, .065), .72)
-    banner_gold = material('Banner Brass Detail', (.94, .64, .2), .36, .34)
-    floor = material('GymFloor', (.47, .45, .52), .23, .12, clearcoat=.42)
-    court = material('CourtSurface', (.56, .008, .028), .2, .12, clearcoat=.48)
-    glow = material('Warm Luminous Glass', (1, .84, .58), .15, .12, (1, .58, .22), 3.2)
-    wall = material('WallFinish', (.72, .66, .67), .48, .04)
+    banner_red = material('Banner Red Cloth', (.58, .012, .047), .7)
+    banner_gold = material('Banner Silver Stitching', (.78, .83, .95), .3, .38)
+    floor = material('GymFloor', (.34, .39, .53), .18, .18, clearcoat=.55)
+    court = material('CourtSurface', (.48, .012, .056), .17, .16, clearcoat=.62)
+    glow = material('Cool White Luminous Glass', (.82, .91, 1), .12, .08, (.55, .76, 1), 4.2)
+    wall = material('WallFinish', (.39, .46, .62), .44, .08)
 
     # Brushed porcelain floor: individual inset tiles preserve the reference grid.
     cube('Floor Slab', (0, 0, -.26), (20.2, 22.2, .5), floor)
@@ -232,7 +234,7 @@ def create_scene():
             ring('Battle Position Outer', (x, y, .30), .88, .07, gold)
             ring('Battle Position Cyan', (x, y, .32), .72, .035, material('Cyan Platform Glow', (.12, .8, 1), .2, .1, (.0, .7, 1), 2.1))
 
-    # Architectural shell and warm inset back-wall panels.
+    # Architectural shell and cool, illuminated blue-gray inset panels.
     cube('Rear Shell', (0, 10.85, 3.9), (20.6, .65, 7.8), charcoal)
     cube('Left Shell', (-10.15, 0, 3.9), (.55, 22, 7.8), charcoal)
     cube('Right Shell', (10.15, 0, 3.9), (.55, 22, 7.8), charcoal)
@@ -261,7 +263,7 @@ def create_scene():
             cube('Wall Sconce Glass', (side * 9.25, y, 3.55), (.075, .30, 1.03), glow, .04)
             data = bpy.data.lights.new('Wall Sconce Glow', 'POINT')
             data.energy = 120
-            data.color = (1.0, .64, .32)
+            data.color = (.62, .78, 1.0)
             data.shadow_soft_size = 1.0
             obj = bpy.data.objects.new('Wall Sconce Glow', data)
             bpy.context.collection.objects.link(obj)
@@ -277,7 +279,7 @@ def create_scene():
         cube('Vertical Warm Sconce', (x, 10.12, 3.75), (.35, .25, 1.65), glow, .1)
         data = bpy.data.lights.new('Back Sconce', 'AREA')
         data.energy = 90
-        data.color = (1.0, .67, .38)
+        data.color = (.62, .78, 1.0)
         data.shape = 'RECTANGLE'
         data.size = .4
         obj = bpy.data.objects.new('Back Sconce', data)
@@ -285,7 +287,7 @@ def create_scene():
         obj.location = (x, 9.8, 3.75)
         obj.rotation_euler = (math.pi / 2, 0, 0)
 
-    # Four draped red-and-gold league banners on the rear wall.
+    # Four draped scarlet-and-silver league banners on the rear wall.
     banner_objects = []
     for x in [-7.8, -4.8, 4.8, 7.8]:
         made = set(bpy.context.scene.objects)
@@ -337,15 +339,18 @@ def create_scene():
     cube('Entry Pedestal Brass Inlay', (0, -9.4, .49), (3.54, 1.12, .025), gold, .025)
     cube('Entry Pedestal Center', (0, -9.4, .51), (3.42, 1.0, .04), red_dark, .02)
 
-    # Ceiling, red structural beams and luminous panels; hidden in overhead editor.
+    # Blue-steel ceiling ribs with restrained scarlet accents and cool LED panels;
+    # hidden in the overhead editor so the fixed room remains easy to customize.
     roof = bpy.data.objects.new('CeilingStructure', None)
     bpy.context.collection.objects.link(roof)
     roof['feature'] = 'ceiling'
     ceiling_parts = [cube('Ceiling', (0, 0, 7.9), (20.5, 22.5, .4), graphite)]
     for y in [-8, -4, 0, 4, 8]:
-        ceiling_parts.append(cube('Red Ceiling Beam', (0, y, 7.55), (20, .28, .32), red, .06))
+        ceiling_parts.append(cube('Blue Steel Ceiling Beam', (0, y, 7.55), (20, .28, .32), graphite, .06))
     for x in [-8, -4, 0, 4, 8]:
-        ceiling_parts.append(cube('Red Ceiling Beam', (x, 0, 7.55), (.32, 22, .28), red, .06))
+        ceiling_parts.append(cube('Blue Steel Ceiling Beam', (x, 0, 7.55), (.32, 22, .28), graphite, .06))
+    for y in [-7.95, 7.95]:
+        ceiling_parts.append(cube('Scarlet Ceiling Accent', (0, y, 7.365), (19.8, .045, .045), red, .02))
     for x in [-7, -3.5, 0, 3.5, 7]:
         for y in [-6, 0, 6]:
             if abs(x) != 7 or abs(y) != 6:
@@ -387,11 +392,11 @@ def create_scene():
     if joined_pads:
         joined_pads.parent = pads
         joined_pads['feature'] = 'editor-pads'
-    # Soft studio lighting, glossy-floor reflections, and warm wall bounce.
-    area_light('Entrance Key Softbox', (0, -4, 11), 1900, (1.0, .83, .68), 10, (0, 0, 0))
-    area_light('Cool Floor Fill', (-8, -2, 6), 1000, (.67, .78, 1.0), 8, (0, 0, 1))
-    area_light('Back Wall Gold Wash', (0, 7, 7), 1700, (1.0, .54, .33), 8, (0, 10, 3))
-    area_light('Court Front Strip', (0, -7, 5), 1100, (1.0, .73, .55), 7, (0, -1, 0))
+    # Cool softbox lighting and polished reflections, matching the supplied art.
+    area_light('Entrance Cool Softbox', (0, -4, 11), 2100, (.72, .84, 1.0), 10, (0, 0, 0))
+    area_light('Blue Floor Fill', (-8, -2, 6), 1350, (.6, .75, 1.0), 8, (0, 0, 1))
+    area_light('Back Wall White Wash', (0, 7, 7), 1850, (.72, .82, 1.0), 8, (0, 10, 3))
+    area_light('Court Front Strip', (0, -7, 5), 1250, (.72, .82, 1.0), 7, (0, -1, 0))
 
     # Blender preview camera, useful when opening the editable source file.
     bpy.ops.object.camera_add(location=(0, -22.5, 7.0))
@@ -402,12 +407,38 @@ def create_scene():
     bpy.context.scene.camera = cam
     cam.data.type = 'PERSP'
     cam.data.dof.use_dof = False
+    # Keep the supplied artwork packed into the editable Blender file as the
+    # resting-camera reference while the actual room remains fully modeled.
+    reference_art = bpy.data.images.load(OUT + '/ground-gym-reference-rest.png', check_existing=True)
+    reference_art.name = 'Reference Art - Red Futuristic Resting Angle'
+    reference_art.pack()
+    cam_ref = cam.data.background_images.new()
+    cam_ref.image = reference_art
+    cam_ref.alpha = .55
+    cam_ref.frame_method = 'FIT'
+    # Keep both camera setups in the .blend file for editing.
+    editor_camera_data = bpy.data.cameras.new('Gym Overhead Camera Preview')
+    editor_camera = bpy.data.objects.new('Gym Overhead Camera Preview', editor_camera_data)
+    bpy.context.collection.objects.link(editor_camera)
+    editor_camera.location = (0, 0, 31)
+    editor_camera.rotation_euler = (0, 0, 0)
+    editor_camera.data.type = 'ORTHO'
+    editor_camera.data.ortho_scale = 40
+    editor_art_path = OUT + '/ground-gym-reference-editor.png'
+    if os.path.exists(editor_art_path):
+        editor_art = bpy.data.images.load(editor_art_path, check_existing=True)
+        editor_art.name = 'Reference Art - Blender Overhead Layout'
+        editor_art.pack()
+        editor_ref = editor_camera.data.background_images.new()
+        editor_ref.image = editor_art
+        editor_ref.alpha = .5
+        editor_ref.frame_method = 'FIT'
 
     world = bpy.context.scene.world or bpy.data.worlds.new('Gym World')
     bpy.context.scene.world = world
     world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Color'].default_value = (.31, .33, .4, 1)
-    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .34
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (.16, .2, .31, 1)
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = .42
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 32
@@ -425,9 +456,38 @@ bpy.ops.export_scene.gltf(filepath=OUT + '/ground-gym.glb', export_format='GLB',
                           export_texcoords=True, export_normals=True, export_yup=True, export_extras=True)
 bpy.data.objects['EditorPads'].hide_render = True
 bpy.data.objects['EditorPads'].hide_viewport = True
-bpy.ops.wm.save_as_mainfile(filepath=OUT + '/ground-gym.blend')
 if '--render' in sys.argv:
-    scene.cycles.samples = 12
-    scene.render.resolution_x = 1200
-    scene.render.resolution_y = 675
+    # Render one modest CPU preview: the resting view itself is the exact supplied art.
+    scene.render.engine = 'CYCLES'
+    scene.cycles.device = 'CPU'
+    scene.cycles.samples = 2
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 800
+    scene.render.resolution_y = 450
+    # Produce the coordinated overhead view from the same Blender room.
+    pads = bpy.data.objects['EditorPads']
+    pads.hide_render = False
+    overhead = bpy.data.objects['Gym Overhead Camera Preview']
+    scene.camera = overhead
+    ceiling = bpy.data.objects['CeilingStructure']
+    ceiling_parts = [ceiling, *ceiling.children_recursive]
+    for part in ceiling_parts:
+        part.hide_render = True
+    scene.render.filepath = OUT + '/ground-gym-reference-editor.png'
     bpy.ops.render.render(write_still=True)
+    overhead_art = bpy.data.images.get('Reference Art - Blender Overhead Layout')
+    if overhead_art:
+        overhead_art.reload()
+        overhead_art.pack()
+    else:
+        overhead_art = bpy.data.images.load(OUT + '/ground-gym-reference-editor.png', check_existing=True)
+        overhead_art.name = 'Reference Art - Blender Overhead Layout'
+        overhead_art.pack()
+    pads.hide_render = True
+    for part in ceiling_parts:
+        part.hide_render = False
+    scene.camera = bpy.data.objects['Gym Resting Camera Preview']
+    scene.render.engine = 'CYCLES'
+    scene.cycles.samples = 32
+    scene.render.filepath = OUT + '/gym-room-preview.png'
+bpy.ops.wm.save_as_mainfile(filepath=OUT + '/ground-gym.blend')
