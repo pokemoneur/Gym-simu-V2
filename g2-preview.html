@@ -17,8 +17,10 @@
     .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:8px;border:1px solid #ffffff1b;border-radius:16px;background:#111b2a;box-shadow:0 12px 30px #0003}
     button{border:1px solid #ffffff22;border-radius:11px;background:#1a293d;color:#dce7f4;padding:11px 16px;font:inherit;font-size:.88rem;font-weight:700;line-height:1.1;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
     button:hover{background:#263b57;transform:translateY(-1px)}button.active{background:#edbd57;color:#1c2330;border-color:#f8d888;box-shadow:0 4px 18px #edbd5733}
-    .view{position:relative;overflow:hidden;width:100%;aspect-ratio:16/9;min-height:320px;border:1px solid #ffffff29;border-radius:20px;background:#182332;box-shadow:0 25px 75px #0007;isolation:isolate}
+    .view{position:relative;overflow:hidden;width:100%;aspect-ratio:4/3;min-height:320px;border:1px solid #ffffff29;border-radius:20px;background:#fff;box-shadow:0 25px 75px #0007;isolation:isolate}
     .gs-three-host{position:absolute;inset:0;z-index:0;overflow:hidden}.gym-three-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0}
+    .g2-reference{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none;transition:opacity .15s ease}
+    .g2-reference.visible{opacity:1}
     .status{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;color:#a9b8cb;font-size:.78rem}
     .status strong{color:#dfe9f5}.dot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#edbd57;box-shadow:0 0 13px #edbd5799}
     @media(max-width:700px){.shell{padding-top:18px}.intro{align-items:start;flex-direction:column}.view{aspect-ratio:4/3;min-height:280px}.status{align-items:start;flex-direction:column}}
@@ -27,22 +29,26 @@
 <body>
   <main class="shell">
     <header><a class="brand" href="./">GYMSIMU <small>VERSION 2 · ENVIRONMENT PREVIEW</small></a><span class="tag">G2 · LIVE THREE.JS SCENE</span></header>
-    <section class="intro"><div><h1>Ground Gym · G2</h1><p>One Blender-built room, viewed from resting and overhead camera positions.</p></div><a href="./">Return to GymSimu →</a></section>
+    <section class="intro"><div><h1>Ground Gym · G2</h1><p>Reference artwork at each view, with a moving camera transition between them.</p></div><a href="./">Return to GymSimu →</a></section>
     <nav class="controls" aria-label="Gym camera views">
       <button class="active" type="button" data-mode="standard">Resting view</button>
       <button type="button" data-mode="editor">Overhead editor</button>
     </nav>
     <section class="view gs-scene gs-display-three gs-standard" id="gym-view" style="--gs-floor:#66738f;--gs-wall:#4e5e7d;--gs-light:1" aria-label="Interactive 3D GymSimu G2 gym">
       <div class="gs-three-host" aria-hidden="true"></div>
+      <img class="g2-reference g2-reference-rest" src="./ground-g2-cutaway-reference.jpeg?v=g2-gemini-cutaway-20261210" alt="G2 gym resting view reference">
+      <img class="g2-reference g2-reference-overhead" src="./ground-gym-reference-editor.png?v=g2-gemini-cutaway-20261210" alt="G2 gym overhead editor reference">
     </section>
     <div class="status"><span><i class="dot"></i><strong id="view-name">Resting view</strong> · same room and fixed battlefield</span><span id="load-status">Loading the G2 Blender model…</span></div>
   </main>
   <script type="module">
-    import { mountGymScene } from './gym-three-scene.js?v=g2-save-recovery-20261210';
+    import { mountGymScene } from './gym-three-scene.js?v=g2-gemini-cutaway-20261210';
     const scene = document.getElementById('gym-view');
     const host = scene.querySelector('.gs-three-host');
     const status = document.getElementById('load-status');
     const viewName = document.getElementById('view-name');
+    const restReference = scene.querySelector('.g2-reference-rest');
+    const overheadReference = scene.querySelector('.g2-reference-overhead');
     const labels = { standard: 'Resting view', editor: 'Overhead editor' };
     const observer = new MutationObserver(() => {
       if (scene.classList.contains('gs-scene-blender-ready')) status.textContent = 'G2 Blender model loaded';
@@ -50,17 +56,21 @@
     });
     observer.observe(scene, { attributes: true, attributeFilter: ['class', 'data-gym-model-error'] });
     for (const button of document.querySelectorAll('[data-mode]')) {
-      button.addEventListener('click', () => {
+      button.addEventListener('click', async () => {
         const mode = button.dataset.mode;
+        restReference.classList.remove('visible');
+        overheadReference.classList.remove('visible');
         scene.classList.remove('gs-standard', 'gs-editor');
         scene.classList.add(mode === 'standard' ? 'gs-standard' : 'gs-editor');
         for (const candidate of document.querySelectorAll('[data-mode]')) candidate.classList.toggle('active', candidate === button);
         viewName.textContent = labels[mode];
-        mountGymScene(host);
+        await mountGymScene(host);
+        (mode === 'standard' ? restReference : overheadReference).classList.add('visible');
       });
     }
     try {
       await mountGymScene(host);
+      restReference.classList.add('visible');
       if (!scene.classList.contains('gs-scene-blender-ready') && !scene.classList.contains('gs-scene-model-fallback')) status.textContent = 'Camera ready · waiting for Blender model';
     } catch (error) {
       status.textContent = `Unable to load the 3D gym: ${error.message}`;
