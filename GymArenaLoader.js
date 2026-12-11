@@ -8,9 +8,9 @@ export const ARENA_THEMES = {
 };
 
 export const ARENA_SPAWN_POINTS = {
-  // Match the reference's low, centered entrance view. Keep the camera inside
-  // the room and widen the lens modestly so the court and both side walls fit.
-  doorwayCamera: { pos: new THREE.Vector3(0, 3.8, 5.6), lookAt: new THREE.Vector3(0, 1.9, -1.8), fov: 60 },
+  // Frame the complete open-front room and court from just outside the entrance.
+  // A wider lens keeps both side walls and the far wall visible at once.
+  doorwayCamera: { pos: new THREE.Vector3(0, 3.6, 9.2), lookAt: new THREE.Vector3(0, 1.65, -0.5), fov: 72 },
   editorCamera: { pos: new THREE.Vector3(0, 11.5, 4.2), lookAt: new THREE.Vector3(0, 0, -0.4) },
   playerSide: new THREE.Vector3(-2.6, 0.016, -0.4),
   opponentSide: new THREE.Vector3(2.6, 0.016, -0.4),
@@ -135,16 +135,17 @@ export async function loadTexturedArenaGLB(url) {
       }
       if (primitive.indices !== undefined) geometry.setIndex(new THREE.BufferAttribute(accessorValues(primitive.indices).values, 1));
       if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
-      // Remove only the arena's front-facing shell polygons. The camera is
-      // outside this edge for the welcoming entrance view; leaving that wall
-      // opaque made it hide the court and nearly all of the interior.
+      // Cut away the front edge of the shell for an unobstructed view into the
+      // complete room. Removing the full front strip also avoids leftover
+      // facade panels and wall caps framing the gym like a doorway tunnel.
       if (meshDef.name === 'Arena_Shell_Walls' && geometry.getIndex()) {
         const position = geometry.getAttribute('position');
         const source = geometry.getIndex().array;
         const visibleFaces = [];
         for (let i = 0; i + 2 < source.length; i += 3) {
           const a = source[i], b = source[i + 1], c = source[i + 2];
-          if (position.getZ(a) > 6.5 && position.getZ(b) > 6.5 && position.getZ(c) > 6.5) continue;
+          const centerZ = (position.getZ(a) + position.getZ(b) + position.getZ(c)) / 3;
+          if (centerZ > 5.9) continue;
           visibleFaces.push(a, b, c);
         }
         geometry.setIndex(visibleFaces);
