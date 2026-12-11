@@ -387,7 +387,10 @@ function buildWorld() {
   renderer.toneMappingExposure = 1.24;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.domElement.className = 'gym-three-canvas';
+  // The G2 page styles the canvas through .gs-three-canvas; the standalone
+  // preview also uses .gym-three-canvas. Apply both so CSS sizing matches the
+  // host viewport instead of exposing the device-pixel canvas dimensions.
+  renderer.domElement.className = 'gym-three-canvas gs-three-canvas';
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
   scene.add(new THREE.HemisphereLight('#f5f4ff', '#66576a', 2.35));
@@ -819,7 +822,7 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       // Load the authored, textured web-game room and keep its GLB cache key in
       // sync with the deployed G2 room revision.
       world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
-        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-open-front-20261211-v8');
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-canvas-fit-20261211-v9');
       world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
         world.model = model;
