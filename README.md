@@ -12,7 +12,7 @@ This game is separate from Remind-er.
 
 ## GymSimu V2 Ground gym views
 
-G2 is a separate Blender-built ground gym with a fixed central battlefield. Its original editable scene remains `ground-gym-g2.blend`; the higher-detail web arena is `models/Pokemon_Gym_Arena_WebGame.glb`, loaded by `GymArenaLoader.js`. The GLB includes packed floor, battle-court, banner, and screen textures. The game uses one persistent 3D room and two camera views: a doorway resting view and a top-down editor view. There is no separate battle camera in this version. `g2-preview.html` previews the same room and views.
+G2 is a separate Blender-built ground gym with a fixed central battlefield. Its original editable scene remains `ground-gym-g2.blend`; the higher-detail web arena is `models/Pokemon_Gym_Arena_WebGame.glb`, loaded by `GymArenaLoader.js`. The GLB includes packed floor, battle-court, banner, and screen textures. The game uses one persistent 3D room and two camera views: a doorway resting view and an elevated editor view. There is no separate battle camera in this version. `g2-preview.html` previews the same room and views.
 
 In the editor, players can change room, wall, ceiling, court, marking, border, accent, banner, and lighting colors/material finishes; show or hide plants, banners, and seat groups; drag and rotate grouped furnishings; buy and place chairs, tables, plants, and trophies; and reset built-in furniture to the original template. Placement is grid-snapped, stays within room bounds, and keeps the central battlefield clear. The editor saves its color, material, visibility, inventory, and furnishing transforms in the existing gym save data.
 

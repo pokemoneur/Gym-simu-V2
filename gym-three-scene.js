@@ -94,140 +94,6 @@ function gymReflectionEnvironment() {
   return texture;
 }
 
-async function loadGymModel(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Gym model request failed (${response.status})`);
-  const file = await response.arrayBuffer();
-  const view = new DataView(file);
-  if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(4, true) !== 2) throw new Error('Unsupported gym GLB file');
-  let offset = 12, document, binary;
-  while (offset + 8 <= file.byteLength) {
-    const length = view.getUint32(offset, true), type = view.getUint32(offset + 4, true);
-    const start = offset + 8;
-    if (type === 0x4e4f534a) document = JSON.parse(new TextDecoder().decode(new Uint8Array(file, start, length)));
-    if (type === 0x004e4942) binary = new DataView(file, start, length);
-    offset = start + length;
-  }
-  if (!document || !binary) throw new Error('Gym GLB is missing scene data');
-
-  const accessorValues = index => {
-    const accessor = document.accessors[index], bufferView = document.bufferViews[accessor.bufferView];
-    const componentInfo = {
-      5120: [1, 'getInt8', Int8Array], 5121: [1, 'getUint8', Uint8Array],
-      5122: [2, 'getInt16', Int16Array], 5123: [2, 'getUint16', Uint16Array],
-      5125: [4, 'getUint32', Uint32Array], 5126: [4, 'getFloat32', Float32Array]
-    }[accessor.componentType];
-    const components = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[accessor.type];
-    if (!componentInfo || !components) throw new Error('Gym model uses an unsupported vertex format');
-    const [bytes, getter, ArrayType] = componentInfo;
-    const elementBytes = bytes * components, stride = bufferView.byteStride || elementBytes;
-    const start = (bufferView.byteOffset || 0) + (accessor.byteOffset || 0), values = new ArrayType(accessor.count * components);
-    for (let row = 0; row < accessor.count; row++) for (let col = 0; col < components; col++) {
-      let value = binary[getter](start + row * stride + col * bytes, true);
-      if (accessor.normalized) {
-        if (accessor.componentType === 5120) value = Math.max(value / 127, -1);
-        else if (accessor.componentType === 5121) value /= 255;
-        else if (accessor.componentType === 5122) value = Math.max(value / 32767, -1);
-        else if (accessor.componentType === 5123) value /= 65535;
-      }
-      values[row * components + col] = value;
-    }
-    return { values, components, ArrayType };
-  };
-
-  const materials = (document.materials || []).map(def => {
-    const pbr = def.pbrMetallicRoughness || {}, factor = pbr.baseColorFactor || [1, 1, 1, 1];
-    const color = new THREE.Color().setRGB(factor[0], factor[1], factor[2], THREE.SRGBColorSpace);
-    const emission = def.emissiveFactor || [0, 0, 0];
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: pbr.roughnessFactor ?? 1, metalness: pbr.metallicFactor ?? 1,
-      side: def.doubleSided ? THREE.DoubleSide : THREE.FrontSide, transparent: def.alphaMode === 'BLEND', opacity: factor[3] });
-    mat.name = def.name || 'Gym model material';
-    if (emission.some(n => n > 0)) mat.emissive.setRGB(emission[0], emission[1], emission[2], THREE.SRGBColorSpace);
-    const strength = def.extensions?.KHR_materials_emissive_strength?.emissiveStrength;
-    if (strength) mat.emissiveIntensity = strength;
-    return mat;
-  });
-
-  const makeMesh = meshDef => {
-    const group = new THREE.Group(); group.name = meshDef.name || 'Gym assembly';
-    for (const primitive of meshDef.primitives || []) {
-      const geometry = new THREE.BufferGeometry();
-      for (const [semantic, accessorIndex] of Object.entries(primitive.attributes || {})) {
-        const attribute = accessorValues(accessorIndex);
-        const name = { POSITION: 'position', NORMAL: 'normal', TEXCOORD_0: 'uv', COLOR_0: 'color' }[semantic];
-        if (name) geometry.setAttribute(name, new THREE.BufferAttribute(attribute.values, attribute.components));
-      }
-      if (primitive.indices !== undefined) geometry.setIndex(new THREE.BufferAttribute(accessorValues(primitive.indices).values, 1));
-      if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
-      const material = materials[primitive.material] || new THREE.MeshStandardMaterial({ color: '#b7b2ba', roughness: .38 });
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.name = meshDef.name || 'Gym surface'; mesh.castShadow = true; mesh.receiveShadow = true;
-      group.add(mesh);
-    }
-    return group;
-  };
-
-  const nodes = (document.nodes || []).map((node, index) => {
-    const object = new THREE.Group();
-    object.name = node.name || `Gym node ${index}`;
-    if (node.translation) object.position.fromArray(node.translation);
-    if (node.rotation) object.quaternion.fromArray(node.rotation);
-    if (node.scale) object.scale.fromArray(node.scale);
-    if (node.matrix) { object.matrix.fromArray(node.matrix); object.matrix.decompose(object.position, object.quaternion, object.scale); }
-    if (node.mesh !== undefined) object.add(makeMesh(document.meshes[node.mesh]));
-    return object;
-  });
-  (document.nodes || []).forEach((node, index) => (node.children || []).forEach(child => nodes[index].add(nodes[child])));
-  const root = new THREE.Group(); root.name = 'Blender Gym Room';
-  const sceneDef = (document.scenes || [])[document.scene || 0];
-  for (const index of sceneDef?.nodes || nodes.map((_, i) => i).filter(i => !(document.nodes || []).some(n => (n.children || []).includes(i)))) root.add(nodes[index]);
-  const nodeByIndex = nodes;
-  (document.nodes || []).forEach((nodeDef, index) => {
-    const node = nodeByIndex[index];
-    for (const [key, value] of Object.entries(nodeDef.extras || {})) node.userData[key] = value;
-  });
-  (document.meshes || []).forEach((meshDef, index) => {
-    for (const nodeDef of document.nodes || []) if (nodeDef.mesh === index && nodeDef.extras) {
-      for (const [key, value] of Object.entries(nodeDef.extras)) {
-        const node = nodeByIndex[document.nodes.indexOf(nodeDef)];
-        node.traverse(object => { object.userData[key] = value; });
-      }
-    }
-  });
-  // Blender exports each chair/plant/banner component as its own node. Wrap
-  // parts sharing an editGroup in one movable Three.js group without changing
-  // their original room-space transforms.
-  const editableGroups = new Map();
-  for (const node of nodes) {
-    const id = node.userData.editGroup;
-    if (!id) continue;
-    let group = editableGroups.get(id);
-    if (!group) {
-      group = new THREE.Group();
-      group.name = `Editable ${id}`;
-      group.userData.editGroup = id;
-      group.userData.feature = node.userData.feature;
-      group.userData.variant = node.userData.variant;
-      group.userData.editableRoot = true;
-      editableGroups.set(id, group);
-      root.add(group);
-    }
-    const parent = node.parent;
-    parent?.remove(node);
-    group.add(node);
-  }
-  // Give each multi-part furnishing a pivot at its own center. This keeps
-  // rotations local to a bench/banner/plant instead of orbiting the gym origin.
-  for (const group of editableGroups.values()) {
-    group.updateMatrixWorld(true);
-    const center = new THREE.Box3().setFromObject(group).getCenter(new THREE.Vector3());
-    group.position.copy(center);
-    for (const part of group.children) part.position.sub(center);
-    group.updateMatrixWorld(true);
-  }
-  return root;
-}
-
 function makeAddedDecoration(kind, id) {
   const group = new THREE.Group();
   group.name = `Placed ${kind}`;
@@ -733,7 +599,7 @@ function buildWorld() {
     currentTarget: new THREE.Vector3(0, 1.8, 0), mode: null, transition: null, host: null, resizeObserver: null,
     // Rest from G2’s open entrance, then rise over the room for editing.
     restPosition: ARENA_SPAWN_POINTS.doorwayCamera.pos.clone(), restTarget: ARENA_SPAWN_POINTS.doorwayCamera.lookAt.clone(),
-    editPosition: new THREE.Vector3(0, 22.0, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
+    editPosition: ARENA_SPAWN_POINTS.editorCamera.pos.clone(), editTarget: ARENA_SPAWN_POINTS.editorCamera.lookAt.clone() };
 }
 
 function animate(now) {
@@ -744,6 +610,8 @@ function animate(now) {
     const t = clamp((now - w.transition.start) / 760, 0, 1);
     const eased = t * t * (3 - 2 * t);
     w.camera.position.lerpVectors(w.transition.fromPosition, w.transition.toPosition, eased);
+    w.camera.fov = w.transition.fromFov + (w.transition.toFov - w.transition.fromFov) * eased;
+    w.camera.updateProjectionMatrix();
     w.currentTarget.lerpVectors(w.transition.fromTarget, w.transition.toTarget, eased);
     w.camera.quaternion.slerpQuaternions(w.transition.fromQuaternion, w.transition.toQuaternion, eased);
     if (t >= 1) {
@@ -769,7 +637,7 @@ function settingsFor(stage) {
   const editorRoot = stage.closest('.ground-space') || stage;
   const select = name => editorRoot.querySelector(`[data-gs-setting="${name}"]`)?.value;
   return {
-    saved: w.config || {},
+    saved: world?.config || {},
     floor: style.getPropertyValue('--gs-floor').trim() || '#98735c',
     wall: style.getPropertyValue('--gs-wall').trim() || '#743c3c',
     court: select('court') || 'original',
@@ -813,13 +681,14 @@ function applySettings(stage) {
   w.glowMaterial.emissive.set(toneColor);
   const floorColor = new THREE.Color(floorHex);
   [1, 0.95, 1.04, 0.9].forEach((shade, index) => w.floorTileMaterials[index].color.copy(floorColor).multiplyScalar(shade));
-  w.key.intensity = (w.model ? 1.35 : 3.2) * setting.light;
-  w.fill.intensity = (w.model ? 4 : 45) * setting.light;
+  w.key.intensity = (w.model ? 0.65 : 3.2) * setting.light;
+  w.fill.intensity = (w.model ? 0 : 45) * setting.light;
   w.key.color.set(toneColor);
   w.fill.color.set(toneColor);
   if (w.arena?.lights?.length) {
-    w.arena.lights[0].intensity = 14 * setting.light;
-    w.arena.lights[1].intensity = 10 * setting.light;
+    if (w.arena.lights[0]?.isHemisphereLight) w.arena.lights[0].intensity = 0.9 * setting.light;
+    if (w.arena.lights[1]) w.arena.lights[1].intensity = 14 * setting.light;
+    if (w.arena.lights[2]) w.arena.lights[2].intensity = 10 * setting.light;
     if (setting.lightTone !== 'cool') {
       const ledTone = setting.lightTone === 'warm' ? '#ffd7a3' : '#fff9ee';
       for (const light of w.arena.lights) light.color.set(ledTone);
@@ -838,6 +707,9 @@ function applySettings(stage) {
     w.room.children.forEach(item => { if (item.userData.isBanner) item.visible = true; });
   }
   if (w.model) {
+    w.arena?.setPlantsVisible(setting.plants);
+    w.arena?.setBannersVisible(setting.banner);
+    w.arena?.setBenchesVisible(setting.furniture !== 'none');
     const floorColor = new THREE.Color(floorHex);
     const wallColor = new THREE.Color(wallHex);
     const courtColor = new THREE.Color(courtHex);
@@ -920,11 +792,12 @@ function applySettings(stage) {
     const fromPosition = w.camera.position.clone(), fromTarget = w.currentTarget.clone();
     const toPosition = (setting.mode === 'editor' ? w.editPosition : w.restPosition).clone();
     const toTarget = (setting.mode === 'editor' ? w.editTarget : w.restTarget).clone();
-    const toUp = edit ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+    const toUp = new THREE.Vector3(0, 1, 0);
+    const fromFov = w.camera.fov, toFov = edit ? 58 : 38;
     const endpoint = new THREE.PerspectiveCamera();
-    endpoint.up.copy(toUp); endpoint.position.copy(toPosition); endpoint.lookAt(toTarget);
+    endpoint.fov = toFov; endpoint.up.copy(toUp); endpoint.position.copy(toPosition); endpoint.lookAt(toTarget);
     if (w.transition?.resolve) w.transition.resolve();
-    const transition = { start: performance.now(), fromPosition, fromTarget,
+    const transition = { start: performance.now(), fromPosition, fromTarget, fromFov, toFov,
       fromQuaternion: w.camera.quaternion.clone(), toQuaternion: endpoint.quaternion.clone(), toUp,
       toPosition, toTarget };
     transition.finished = new Promise(resolve => { transition.resolve = resolve; });
@@ -946,15 +819,15 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       // Load the authored, textured web-game room and keep its GLB cache key in
       // sync with the deployed G2 room revision.
       world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
-        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-textured-arena-20261211-v1');
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-textured-arena-20261211-v2');
       world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
         world.model = model;
         world.restPosition.copy(ARENA_SPAWN_POINTS.doorwayCamera.pos);
         world.restTarget.copy(ARENA_SPAWN_POINTS.doorwayCamera.lookAt);
         world.currentTarget.copy(world.restTarget);
-        world.editPosition.set(0, 22.0, 0.03);
-        world.editTarget.set(0, 0.1, 0);
+        world.editPosition.copy(ARENA_SPAWN_POINTS.editorCamera.pos);
+        world.editTarget.copy(ARENA_SPAWN_POINTS.editorCamera.lookAt);
         if (world.mode === 'standard' && !world.transition) {
           world.camera.position.copy(world.restPosition);
           world.camera.up.set(0, 1, 0);

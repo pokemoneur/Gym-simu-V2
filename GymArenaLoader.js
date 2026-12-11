@@ -9,8 +9,9 @@ export const ARENA_THEMES = {
 
 export const ARENA_SPAWN_POINTS = {
   doorwayCamera: { pos: new THREE.Vector3(0, 1.82, 6.95), lookAt: new THREE.Vector3(0, 1.55, -2.0) },
-  playerSide: new THREE.Vector3(-3.2, 0, -0.4),
-  opponentSide: new THREE.Vector3(3.2, 0, -0.4),
+  editorCamera: { pos: new THREE.Vector3(0, 11.5, 4.2), lookAt: new THREE.Vector3(0, 0, -0.4) },
+  playerSide: new THREE.Vector3(-2.6, 0.016, -0.4),
+  opponentSide: new THREE.Vector3(2.6, 0.016, -0.4),
 };
 
 const componentInfo = {
@@ -24,7 +25,7 @@ const filterMode = { 9728: THREE.NearestFilter, 9729: THREE.LinearFilter,
   9986: THREE.NearestMipmapLinearFilter, 9987: THREE.LinearMipmapLinearFilter };
 const wrapMode = { 33071: THREE.ClampToEdgeWrapping, 33648: THREE.MirroredRepeatWrapping, 10497: THREE.RepeatWrapping };
 
-async function loadGLB(url) {
+export async function loadTexturedArenaGLB(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Gym model request failed (${response.status})`);
   const file = await response.arrayBuffer();
@@ -113,7 +114,9 @@ async function loadGLB(url) {
     });
     material.name = def.name || 'Gym model material';
     const emission = def.emissiveFactor || [0, 0, 0];
-    material.emissive.setRGB(emission[0], emission[1], emission[2], THREE.LinearSRGBColorSpace);
+    if (emission.some(value => value > 0) || material.emissiveMap) {
+      material.emissive.setRGB(emission[0] || 1, emission[1] || 1, emission[2] || 1, THREE.LinearSRGBColorSpace);
+    }
     const strength = def.extensions?.KHR_materials_emissive_strength?.emissiveStrength;
     if (strength !== undefined) material.emissiveIntensity = strength;
     return material;
@@ -170,9 +173,10 @@ export class GymArenaManager {
   }
 
   async load() {
-    const loaded = await loadGLB(this.glbUrl);
+    const loaded = await loadTexturedArenaGLB(this.glbUrl);
     this.arenaRoot = loaded.root; this.nodes = loaded.nodes; this.materials = Object.fromEntries(loaded.materials.map(material => [material.name, material]));
-    this.textures = loaded.textures;
+    this.textures = loaded.textures.filter(Boolean);
+    if (this.nodes.Battle_Court) this.nodes.Battle_Court.position.y = Math.max(this.nodes.Battle_Court.position.y, 0.012);
     this.spawnAnchors = {};
     for (const [side, point] of [['playerSide', ARENA_SPAWN_POINTS.playerSide], ['opponentSide', ARENA_SPAWN_POINTS.opponentSide]]) {
       const anchor = new THREE.Object3D(); anchor.name = `Battle_${side}`; anchor.position.copy(point); anchor.visible = false;
@@ -189,26 +193,34 @@ export class GymArenaManager {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     const ambient = this.scene.children.find(object => object.isHemisphereLight);
-    if (ambient) { ambient.color.setHex(0xfff4de); ambient.groundColor.setHex(0x3a3c48); ambient.intensity = 0.85; }
+    if (ambient) { ambient.color.setHex(0xfff4de); ambient.groundColor.setHex(0x3a3c48); ambient.intensity = 0.15; }
     const formerKey = this.scene.children.find(object => object.isDirectionalLight);
-    if (formerKey) formerKey.intensity = 1.35;
+    if (formerKey) formerKey.intensity = 0.65;
     const formerFill = this.scene.children.find(object => object.isPointLight);
-    if (formerFill) formerFill.intensity = 4;
+    if (formerFill) formerFill.intensity = 0;
+    const arenaAmbient = new THREE.HemisphereLight(0xfff4de, 0x3a3c48, 0.9);
     const warmFill = new THREE.PointLight(0xffcf7a, 14, 24, 1.5);
     warmFill.position.set(0, 3.8, -1.5); warmFill.castShadow = true;
     const frontFill = new THREE.PointLight(0xffe1a8, 10, 22, 1.5);
     frontFill.position.set(0, 3.6, 3.8);
-    this.scene.add(warmFill, frontFill);
-    this.lights = [warmFill, frontFill];
+    this.scene.add(arenaAmbient, warmFill, frontFill);
+    this.lights = [arenaAmbient, warmFill, frontFill];
     this.scene.add(this.arenaRoot);
     this.applyDoorwayView();
     return this.arenaRoot;
   }
 
   applyDoorwayView() {
+    this.setDoorwayVisible(true);
     this.camera.position.copy(ARENA_SPAWN_POINTS.doorwayCamera.pos);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(ARENA_SPAWN_POINTS.doorwayCamera.lookAt);
+  }
+
+  applyEditorView() {
+    this.camera.position.copy(ARENA_SPAWN_POINTS.editorCamera.pos);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(ARENA_SPAWN_POINTS.editorCamera.lookAt);
   }
 
   positionBattler(entity, side) {
@@ -226,6 +238,9 @@ export class GymArenaManager {
   }
 
   setDoorwayVisible(visible) { if (this.nodes.Entrance_Doorway) this.nodes.Entrance_Doorway.visible = !!visible; }
+  setPlantsVisible(visible) { if (this.nodes.Potted_Plants) this.nodes.Potted_Plants.visible = !!visible; }
+  setBannersVisible(visible) { if (this.nodes.Wall_Banners) this.nodes.Wall_Banners.visible = !!visible; }
+  setBenchesVisible(visible) { if (this.nodes.Benches_Props) this.nodes.Benches_Props.visible = !!visible; }
   setCourtScale(scale) { this.nodes.Battle_Court?.scale.set(scale, 1, scale); }
   setFloorGloss(gloss) {
     const material = this.materials.Mat_Floor_Glossy;
