@@ -8,9 +8,9 @@ export const ARENA_THEMES = {
 };
 
 export const ARENA_SPAWN_POINTS = {
-  // Frame the complete open-front room and court from just outside the entrance.
-  // A wider lens keeps both side walls and the far wall visible at once.
-  doorwayCamera: { pos: new THREE.Vector3(0, 3.6, 9.2), lookAt: new THREE.Vector3(0, 1.65, -0.5), fov: 72 },
+  // Place the resting camera just inside the open front, facing into the room,
+  // so the entrance is behind the viewer while the full gym stays in frame.
+  doorwayCamera: { pos: new THREE.Vector3(0, 3.4, 6.2), lookAt: new THREE.Vector3(0, 1.65, -0.5), fov: 84 },
   editorCamera: { pos: new THREE.Vector3(0, 11.5, 4.2), lookAt: new THREE.Vector3(0, 0, -0.4) },
   playerSide: new THREE.Vector3(-2.6, 0.016, -0.4),
   opponentSide: new THREE.Vector3(2.6, 0.016, -0.4),

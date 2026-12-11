@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g2-full-interior-20261211-v12';
+import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g2-inside-no-entrance-20261211-v13';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const DECORATION_COSTS = { chair: 250, table: 500, plant: 200, trophy: 750 };
@@ -822,7 +822,7 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       // Load the authored, textured web-game room and keep its GLB cache key in
       // sync with the deployed G2 room revision.
       world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
-        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-full-interior-20261211-v12');
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-inside-no-entrance-20261211-v13');
       world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
         world.model = model;
