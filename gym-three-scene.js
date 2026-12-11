@@ -1,4 +1,5 @@
 import * as THREE from './three.module.js';
+import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const DECORATION_COSTS = { chair: 250, table: 500, plant: 200, trophy: 750 };
@@ -378,10 +379,10 @@ function placeWithinRoom(group, x, z) {
   const halfX = Math.max(.25, size.x / 2), halfZ = Math.max(.25, size.z / 2);
   const gx = Math.round(x * 2) / 2, gz = Math.round(z * 2) / 2;
   const cx = gx + offsetX, cz = gz + offsetZ;
-  if (cx - halfX < -6.55 || cx + halfX > 6.55 || cz - halfZ < -4.65 || cz + halfZ > 4.65) return null;
+  if (cx - halfX < -7.2 || cx + halfX > 7.2 || cz - halfZ < -6.0 || cz + halfZ > 6.0) return null;
   // Keep the entire permanent battlefield clear of placeable furnishings.
-  const overlapX = cx + halfX > -3.48 && cx - halfX < 3.48;
-  const overlapZ = cz + halfZ > -2.9 && cz - halfZ < 1.4;
+  const overlapX = cx + halfX > -3.8 && cx - halfX < 3.8;
+  const overlapZ = cz + halfZ > -2.8 && cz - halfZ < 2.0;
   if (overlapX && overlapZ) return null;
   return { x: gx, z: gz };
 }
@@ -726,13 +727,13 @@ function buildWorld() {
   editorPads.visible = false;
 
   return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, courtMaterial, bannerMaterial: banner, glowMaterial: glassMaterial, key, fill,
-    model: null, modelPromise: null, config: {}, onSave: null, editGroups: new Map(), selectedGroup: null,
+    model: null, modelPromise: null, arena: null, config: {}, onSave: null, editGroups: new Map(), selectedGroup: null,
     selectionHelper: null, pendingGroup: null, dragging: null, raycaster: new THREE.Raycaster(),
     groundPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), .02), pointerCanvas: null, pointerCleanup: null, editorScene: null, editorClick: null,
     currentTarget: new THREE.Vector3(0, 1.8, 0), mode: null, transition: null, host: null, resizeObserver: null,
     // Rest from G2’s open entrance, then rise over the room for editing.
-    restPosition: new THREE.Vector3(0, 4.0, -16.4), restTarget: new THREE.Vector3(0, 1.55, 0),
-    editPosition: new THREE.Vector3(0, 18.6, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
+    restPosition: ARENA_SPAWN_POINTS.doorwayCamera.pos.clone(), restTarget: ARENA_SPAWN_POINTS.doorwayCamera.lookAt.clone(),
+    editPosition: new THREE.Vector3(0, 22.0, 0.03), editTarget: new THREE.Vector3(0, 0.1, 0) };
 }
 
 function animate(now) {
@@ -758,7 +759,8 @@ function animate(now) {
   }
   if (!w.transition) w.camera.lookAt(w.currentTarget);
   w.selectionHelper?.update();
-  w.renderer.render(w.scene, w.camera);
+  if (w.arena?.arenaRoot) w.arena.render();
+  else w.renderer.render(w.scene, w.camera);
   requestAnimationFrame(animate);
 }
 
@@ -767,6 +769,7 @@ function settingsFor(stage) {
   const editorRoot = stage.closest('.ground-space') || stage;
   const select = name => editorRoot.querySelector(`[data-gs-setting="${name}"]`)?.value;
   return {
+    saved: w.config || {},
     floor: style.getPropertyValue('--gs-floor').trim() || '#98735c',
     wall: style.getPropertyValue('--gs-wall').trim() || '#743c3c',
     court: select('court') || 'original',
@@ -810,12 +813,20 @@ function applySettings(stage) {
   w.glowMaterial.emissive.set(toneColor);
   const floorColor = new THREE.Color(floorHex);
   [1, 0.95, 1.04, 0.9].forEach((shade, index) => w.floorTileMaterials[index].color.copy(floorColor).multiplyScalar(shade));
-  w.key.intensity = 3.2 * setting.light;
-  w.fill.intensity = 45 * setting.light;
+  w.key.intensity = (w.model ? 1.35 : 3.2) * setting.light;
+  w.fill.intensity = (w.model ? 4 : 45) * setting.light;
   w.key.color.set(toneColor);
   w.fill.color.set(toneColor);
+  if (w.arena?.lights?.length) {
+    w.arena.lights[0].intensity = 14 * setting.light;
+    w.arena.lights[1].intensity = 10 * setting.light;
+    if (setting.lightTone !== 'cool') {
+      const ledTone = setting.lightTone === 'warm' ? '#ffd7a3' : '#fff9ee';
+      for (const light of w.arena.lights) light.color.set(ledTone);
+    }
+  }
   // Match the supplied enclosed resting view; open the roof for editing.
-  w.roof.visible = setting.mode !== 'editor';
+  w.roof.visible = !w.model && setting.mode !== 'editor';
   w.editorPads.visible = setting.mode === 'editor';
   w.decor.children.forEach(item => {
     if (item.userData.kind === 'furniture') item.visible = item.userData.furnitureType === setting.furniture;
@@ -842,13 +853,17 @@ function applySettings(stage) {
       sport: { roughness: .38, metalness: .08 }
     };
     const lightColor = new THREE.Color(toneColor);
+    const savedColorDiffers = (key, original) => {
+      const value = setting.saved?.[key];
+      return typeof value === 'string' && value.toLowerCase() !== original.toLowerCase();
+    };
     w.model.traverse(object => {
       // Hide only the ceiling assembly. Hiding its ancestors also hid the entire
       // imported room, which made the overhead editor look blank.
       if (object.userData.feature === 'ceiling') object.visible = setting.mode !== 'editor';
       if (object.userData.feature === 'editor-pads') object.visible = setting.mode === 'editor';
       if (object.userData.feature === 'furniture' && !object.userData.placedDecoration && object.userData.editGroup) {
-        object.visible = object.userData.manualVisible !== false && (setting.furniture === 'all' || object.userData.variant === setting.furniture);
+        object.visible = object.userData.manualVisible !== false && (setting.furniture === 'all' || setting.furniture === 'bench' || setting.furniture === 'seat');
       }
       if (object.userData.feature === 'banner' && object.userData.editGroup) object.visible = setting.banner && object.userData.manualVisible !== false;
       if (object.userData.feature === 'plant' && object.userData.editGroup) object.visible = setting.plants && object.userData.manualVisible !== false;
@@ -862,6 +877,29 @@ function applySettings(stage) {
           if (mat.name === 'WallFinish') Object.assign(mat, finish[setting.wallFinish] || finish.painted);
           if (mat.name === 'CourtSurface') { mat.color.copy(courtColor); Object.assign(mat, finish[setting.courtFinish] || finish.sport); }
           if (mat.name === 'Banner Red Cloth') mat.color.copy(curtainColor);
+          // Keep the new pack's baked colors and PBR finish untouched until the
+          // player actually changes a room-color control. Applying the older
+          // G2 defaults here would tint its authored textures and flatten the art.
+          if (mat.name === 'Mat_Floor_Glossy') {
+            if (savedColorDiffers('floorColor', '#b5b9c6')) mat.color.copy(floorColor);
+            if (setting.floorFinish !== 'polished') Object.assign(mat, finish[setting.floorFinish] || {});
+          }
+          if (mat.name === 'Mat_Wall_Satin') {
+            if (savedColorDiffers('wallColor', '#aebbd2')) mat.color.copy(wallColor);
+            if (setting.wallFinish !== 'painted') Object.assign(mat, finish[setting.wallFinish] || {});
+          }
+          if (mat.name === 'Mat_Battle_Court') {
+            if (savedColorDiffers('courtColor', '#a91635')) mat.color.copy(courtColor);
+            if (setting.courtFinish !== 'sport') Object.assign(mat, finish[setting.courtFinish] || {});
+          }
+          if (mat.name === 'Mat_Wall_Banner' && savedColorDiffers('curtainColor', '#c82a3b')) mat.color.copy(curtainColor);
+          if ((mat.name === 'Mat_Trim_Red' || mat.name === 'Mat_Main_Screen') && savedColorDiffers('accentColor', '#e03545')) mat.color.copy(accentColor);
+          if (mat.name === 'Mat_Trim_Gold' && savedColorDiffers('borderColor', '#3d4656')) mat.color.copy(borderColor);
+          if (mat.name === 'Mat_Column_Slate' && savedColorDiffers('ceilingColor', '#293142')) mat.color.copy(ceilingColor);
+          if (mat.name === 'Mat_Warm_LED' && setting.lightTone !== 'cool') {
+            const ledColor = new THREE.Color(setting.lightTone === 'warm' ? '#ffd7a3' : '#fff9ee');
+            mat.color.copy(ledColor); mat.emissive.copy(ledColor);
+          }
           if (mat.name === 'Battlefield Border') mat.color.copy(borderColor);
           if (mat.name === 'Battlefield Markings' || mat.name === 'Battlefield Medallion White') mat.color.copy(lineColor);
           if (mat.name === 'Battlefield Medallion Dark') mat.color.copy(borderColor);
@@ -905,14 +943,26 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       world.camera.lookAt(world.restTarget);
       world.currentTarget.copy(world.restTarget);
       world.mode = 'standard';
-      // The deployed site uses long-lived static asset caching. Keep the model URL
-      // versioned with the scene so browsers don't silently reuse the old room.
-      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-room-editor-20261211-v2').then(model => {
+      // Load the authored, textured web-game room and keep its GLB cache key in
+      // sync with the deployed G2 room revision.
+      world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-textured-arena-20261211-v1');
+      world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
         world.model = model;
+        world.restPosition.copy(ARENA_SPAWN_POINTS.doorwayCamera.pos);
+        world.restTarget.copy(ARENA_SPAWN_POINTS.doorwayCamera.lookAt);
+        world.currentTarget.copy(world.restTarget);
+        world.editPosition.set(0, 22.0, 0.03);
+        world.editTarget.set(0, 0.1, 0);
+        if (world.mode === 'standard' && !world.transition) {
+          world.camera.position.copy(world.restPosition);
+          world.camera.up.set(0, 1, 0);
+          world.camera.lookAt(world.restTarget);
+        }
         initializeEditableRoom(model, world.config);
         world.room.visible = false;
-        world.roof.visible = true;
+        world.roof.visible = false;
         world.floorParts.visible = false;
         world.decor.visible = false;
         world.editorPads.visible = false;
@@ -931,7 +981,7 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
           scene.dataset.gymModelError = error?.message || 'Model failed to load';
           const notice = document.createElement('div');
           notice.className = 'gs-model-load-notice';
-          notice.textContent = 'Blender arena failed to load · showing fallback';
+          notice.textContent = 'Textured Gym Arena model failed to load · showing fallback';
           notice.style.cssText = 'position:absolute;right:12px;bottom:12px;z-index:5;padding:7px 10px;border:1px solid #ffc96a88;border-radius:10px;background:#111a2ad9;color:#fff4d8;font:600 12px system-ui;pointer-events:none';
           scene.appendChild(notice);
         }
@@ -953,9 +1003,12 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
         if (!world?.host) return;
         const { width, height } = world.host.getBoundingClientRect();
         if (width < 2 || height < 2) return;
-        world.renderer.setSize(width, height, false);
-        world.camera.aspect = width / height;
-        world.camera.updateProjectionMatrix();
+        if (world.arena) world.arena.onResize(width, height);
+        else {
+          world.renderer.setSize(width, height, false);
+          world.camera.aspect = width / height;
+          world.camera.updateProjectionMatrix();
+        }
       });
       world.resizeObserver.observe(stage);
     }
