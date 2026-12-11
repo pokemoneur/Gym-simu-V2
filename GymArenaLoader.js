@@ -10,7 +10,7 @@ export const ARENA_THEMES = {
 export const ARENA_SPAWN_POINTS = {
   // Match the reference's low, centered entrance view. Keep the camera inside
   // the room and widen the lens modestly so the court and both side walls fit.
-  doorwayCamera: { pos: new THREE.Vector3(0, 4.5, 13.5), lookAt: new THREE.Vector3(0, 1.9, -1.5), fov: 55 },
+  doorwayCamera: { pos: new THREE.Vector3(0, 3.8, 5.6), lookAt: new THREE.Vector3(0, 1.9, -1.8), fov: 60 },
   editorCamera: { pos: new THREE.Vector3(0, 11.5, 4.2), lookAt: new THREE.Vector3(0, 0, -0.4) },
   playerSide: new THREE.Vector3(-2.6, 0.016, -0.4),
   opponentSide: new THREE.Vector3(2.6, 0.016, -0.4),
