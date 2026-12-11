@@ -10,7 +10,7 @@ export const ARENA_THEMES = {
 export const ARENA_SPAWN_POINTS = {
   // Back up through the entrance and lift the camera enough to frame the full
   // room in the wide game viewport while retaining the welcoming doorway view.
-  doorwayCamera: { pos: new THREE.Vector3(0, 4.35, 18.2), lookAt: new THREE.Vector3(0, 2.35, -0.5), fov: 48 },
+  doorwayCamera: { pos: new THREE.Vector3(0, 5.2, 22.5), lookAt: new THREE.Vector3(0, 2.45, -0.5), fov: 60 },
   editorCamera: { pos: new THREE.Vector3(0, 11.5, 4.2), lookAt: new THREE.Vector3(0, 0, -0.4) },
   playerSide: new THREE.Vector3(-2.6, 0.016, -0.4),
   opponentSide: new THREE.Vector3(2.6, 0.016, -0.4),

@@ -819,7 +819,7 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       // Load the authored, textured web-game room and keep its GLB cache key in
       // sync with the deployed G2 room revision.
       world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
-        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-restwide-flow-20261211-v4');
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-restwide-flow-20261211-v5');
       world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
         world.model = model;
@@ -884,6 +884,17 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
         }
       });
       world.resizeObserver.observe(stage);
+    }
+    // Refresh projection on every mount, including when a cached renderer is
+    // reattached after navigating away from the gym page.
+    const hostRect = stage.getBoundingClientRect();
+    if (hostRect.width > 2 && hostRect.height > 2) {
+      if (world.arena) world.arena.onResize(hostRect.width, hostRect.height);
+      else {
+        world.renderer.setSize(hostRect.width, hostRect.height, false);
+        world.camera.aspect = hostRect.width / hostRect.height;
+        world.camera.updateProjectionMatrix();
+      }
     }
     stage.closest('.gs-scene')?.classList.add('gs-scene-three-ready');
     const scene = stage.closest('.gs-scene') || stage;
