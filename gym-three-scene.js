@@ -379,7 +379,7 @@ function buildWorld() {
   scene.environment = gymReflectionEnvironment();
   scene.environmentIntensity = 0.62;
 
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+  const camera = new THREE.PerspectiveCamera(ARENA_SPAWN_POINTS.doorwayCamera.fov || 48, 1, 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -793,7 +793,7 @@ function applySettings(stage) {
     const toPosition = (setting.mode === 'editor' ? w.editPosition : w.restPosition).clone();
     const toTarget = (setting.mode === 'editor' ? w.editTarget : w.restTarget).clone();
     const toUp = new THREE.Vector3(0, 1, 0);
-    const fromFov = w.camera.fov, toFov = edit ? 58 : 38;
+    const fromFov = w.camera.fov, toFov = edit ? 58 : (ARENA_SPAWN_POINTS.doorwayCamera.fov || 48);
     const endpoint = new THREE.PerspectiveCamera();
     endpoint.fov = toFov; endpoint.up.copy(toUp); endpoint.position.copy(toPosition); endpoint.lookAt(toTarget);
     if (w.transition?.resolve) w.transition.resolve();
@@ -819,7 +819,7 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       // Load the authored, textured web-game room and keep its GLB cache key in
       // sync with the deployed G2 room revision.
       world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
-        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-textured-arena-20261211-v2');
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-restwide-flow-20261211-v3');
       world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
         world.model = model;
