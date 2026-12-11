@@ -11,7 +11,7 @@ export const ARENA_SPAWN_POINTS = {
   // Place the resting camera just inside the open front, facing into the room,
   // so the entrance is behind the viewer while the full gym stays in frame.
   doorwayCamera: { pos: new THREE.Vector3(0, 3.4, 6.2), lookAt: new THREE.Vector3(0, 1.65, -0.5), fov: 84 },
-  editorCamera: { pos: new THREE.Vector3(0, 11.5, 4.2), lookAt: new THREE.Vector3(0, 0, -0.4) },
+  editorCamera: { pos: new THREE.Vector3(0, 22.0, 0.03), lookAt: new THREE.Vector3(0, 0.1, 0) },
   playerSide: new THREE.Vector3(-2.6, 0.016, -0.4),
   opponentSide: new THREE.Vector3(2.6, 0.016, -0.4),
 };

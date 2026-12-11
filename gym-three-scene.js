@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g2-inside-no-entrance-20261211-v13';
+import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g2-textured-arena-20261211-v1';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const DECORATION_COSTS = { chair: 250, table: 500, plant: 200, trophy: 750 };
@@ -819,18 +819,18 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       world.camera.lookAt(world.restTarget);
       world.currentTarget.copy(world.restTarget);
       world.mode = 'standard';
-      // Load the authored, textured web-game room and keep its GLB cache key in
-      // sync with the deployed G2 room revision.
+      // Load the authored, textured web-game room once through the arena
+      // manager; its root is also the editable room used by the controls.
       world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
-        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-inside-no-entrance-20261211-v13');
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-textured-arena-20261211-v1');
       world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
-        world.model = model;
+        world.model = world.arena.arenaRoot || model;
         world.restPosition.copy(ARENA_SPAWN_POINTS.doorwayCamera.pos);
         world.restTarget.copy(ARENA_SPAWN_POINTS.doorwayCamera.lookAt);
         world.currentTarget.copy(world.restTarget);
-        world.editPosition.copy(ARENA_SPAWN_POINTS.editorCamera.pos);
-        world.editTarget.copy(ARENA_SPAWN_POINTS.editorCamera.lookAt);
+        world.editPosition.set(0, 22.0, 0.03);
+        world.editTarget.set(0, 0.1, 0);
         if (world.mode === 'standard' && !world.transition) {
           world.camera.position.copy(world.restPosition);
           world.camera.up.set(0, 1, 0);
@@ -842,7 +842,6 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
         world.floorParts.visible = false;
         world.decor.visible = false;
         world.editorPads.visible = false;
-        world.scene.add(model);
         if (world.host?.isConnected) {
           const scene = world.host.closest('.gs-scene');
           scene?.classList.add('gs-scene-blender-ready');
