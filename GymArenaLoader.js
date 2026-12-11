@@ -135,6 +135,20 @@ export async function loadTexturedArenaGLB(url) {
       }
       if (primitive.indices !== undefined) geometry.setIndex(new THREE.BufferAttribute(accessorValues(primitive.indices).values, 1));
       if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+      // Remove only the arena's front-facing shell polygons. The camera is
+      // outside this edge for the welcoming entrance view; leaving that wall
+      // opaque made it hide the court and nearly all of the interior.
+      if (meshDef.name === 'Arena_Shell_Walls' && geometry.getIndex()) {
+        const position = geometry.getAttribute('position');
+        const source = geometry.getIndex().array;
+        const visibleFaces = [];
+        for (let i = 0; i + 2 < source.length; i += 3) {
+          const a = source[i], b = source[i + 1], c = source[i + 2];
+          if (position.getZ(a) > 6.5 && position.getZ(b) > 6.5 && position.getZ(c) > 6.5) continue;
+          visibleFaces.push(a, b, c);
+        }
+        geometry.setIndex(visibleFaces);
+      }
       if (primitive.mode !== undefined && primitive.mode !== 4) throw new Error(`Gym model uses unsupported primitive mode ${primitive.mode}`);
       const material = materials[primitive.material] || new THREE.MeshStandardMaterial({ color: '#b7b2ba', roughness: .38 });
       const mesh = new THREE.Mesh(geometry, material);
