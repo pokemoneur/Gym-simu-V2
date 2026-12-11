@@ -26,32 +26,28 @@
     .status{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;color:#a9b8cb;font-size:.78rem}
     .status strong{color:#dfe9f5}.dot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#edbd57;box-shadow:0 0 13px #edbd5799}
     @media(max-width:700px){.shell{padding-top:18px}.intro{align-items:start;flex-direction:column}.view{aspect-ratio:4/3;min-height:280px}.status{align-items:start;flex-direction:column}}
+
+    .g2-reference{display:none!important}.view .gs-three-host{visibility:visible!important}
   </style>
 </head>
 <body>
   <main class="shell">
     <header><a class="brand" href="./">GYMSIMU <small>VERSION 2 · ENVIRONMENT PREVIEW</small></a><span class="tag">G2 · BLENDER MODEL</span></header>
-    <section class="intro"><div><h1>Ground Gym · G2</h1><p>Blender-built gym room with a moving camera transition between the reference views.</p></div><a href="./">Return to GymSimu →</a></section>
+    <section class="intro"><div><h1>Ground Gym · G2</h1><p>Blender-built gym room with a moving camera transition between both views of the same 3D room.</p></div><a href="./">Return to GymSimu →</a></section>
     <nav class="controls" aria-label="Gym camera views">
       <button class="active" type="button" data-mode="standard">Resting view</button>
       <button type="button" data-mode="editor">Overhead editor</button>
     </nav>
     <section class="view gs-scene gs-display-three gs-standard" id="gym-view" style="--gs-floor:#66738f;--gs-wall:#4e5e7d;--gs-light:1" aria-label="Interactive 3D GymSimu G2 gym">
-      <div class="gs-three-host" aria-hidden="true"></div>
-      <img class="g2-reference g2-reference-rest" src="./ground-g2-cutaway-reference.jpeg?v=g2-gemini-cutaway-20261210" alt="G2 gym resting view reference">
-      <img class="g2-reference g2-reference-overhead" src="./ground-gym-reference-editor.png?v=g2-gemini-cutaway-20261210" alt="G2 gym overhead editor reference">
-    </section>
+      <div class="gs-three-host" aria-hidden="true"></div>    </section>
     <div class="status"><span><i class="dot"></i><strong id="view-name">Resting view</strong> · same room and fixed battlefield</span><span id="load-status">Loading the G2 Blender model…</span></div>
   </main>
   <script type="module">
-    import { mountGymScene } from './gym-three-scene.js?v=g2-blender-builder-20261210';
+    import { mountGymScene } from './gym-three-scene.js?v=g2-room-editor-20261211-v2';
     const scene = document.getElementById('gym-view');
     const host = scene.querySelector('.gs-three-host');
     const status = document.getElementById('load-status');
-    const viewName = document.getElementById('view-name');
-    const restReference = scene.querySelector('.g2-reference-rest');
-    const overheadReference = scene.querySelector('.g2-reference-overhead');
-    const labels = { standard: 'Resting view', editor: 'Overhead editor' };
+    const viewName = document.getElementById('view-name');    const labels = { standard: 'Resting view', editor: 'Overhead editor' };
     const observer = new MutationObserver(() => {
       if (scene.classList.contains('gs-scene-blender-ready')) status.textContent = 'G2 Blender model loaded';
       if (scene.classList.contains('gs-scene-model-fallback')) status.textContent = `3D fallback active: ${scene.dataset.gymModelError || 'Blender model did not load'}`;
@@ -60,22 +56,15 @@
     for (const button of document.querySelectorAll('[data-mode]')) {
       button.addEventListener('click', async () => {
         const mode = button.dataset.mode;
-        scene.classList.add('g2-camera-moving');
-        restReference.classList.remove('visible');
-        overheadReference.classList.remove('visible');
-        scene.classList.remove('gs-standard', 'gs-editor');
+        scene.classList.add('g2-camera-moving');        scene.classList.remove('gs-standard', 'gs-editor');
         scene.classList.add(mode === 'standard' ? 'gs-standard' : 'gs-editor');
         for (const candidate of document.querySelectorAll('[data-mode]')) candidate.classList.toggle('active', candidate === button);
         viewName.textContent = labels[mode];
         await mountGymScene(host);
-        scene.classList.remove('g2-camera-moving');
-        (mode === 'standard' ? restReference : overheadReference).classList.add('visible');
-      });
+        scene.classList.remove('g2-camera-moving');      });
     }
     try {
-      await mountGymScene(host);
-      restReference.classList.add('visible');
-      if (!scene.classList.contains('gs-scene-blender-ready') && !scene.classList.contains('gs-scene-model-fallback')) status.textContent = 'Camera ready · waiting for Blender model';
+      await mountGymScene(host);      if (!scene.classList.contains('gs-scene-blender-ready') && !scene.classList.contains('gs-scene-model-fallback')) status.textContent = 'Camera ready · waiting for Blender model';
     } catch (error) {
       status.textContent = `Unable to load the 3D gym: ${error.message}`;
       console.error(error);

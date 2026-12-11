@@ -1,6 +1,7 @@
 import * as THREE from './three.module.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const DECORATION_COSTS = { chair: 250, table: 500, plant: 200, trophy: 750 };
 let world;
 
 function emblemTexture() {
@@ -192,7 +193,316 @@ async function loadGymModel(url) {
       }
     }
   });
+  // Blender exports each chair/plant/banner component as its own node. Wrap
+  // parts sharing an editGroup in one movable Three.js group without changing
+  // their original room-space transforms.
+  const editableGroups = new Map();
+  for (const node of nodes) {
+    const id = node.userData.editGroup;
+    if (!id) continue;
+    let group = editableGroups.get(id);
+    if (!group) {
+      group = new THREE.Group();
+      group.name = `Editable ${id}`;
+      group.userData.editGroup = id;
+      group.userData.feature = node.userData.feature;
+      group.userData.variant = node.userData.variant;
+      group.userData.editableRoot = true;
+      editableGroups.set(id, group);
+      root.add(group);
+    }
+    const parent = node.parent;
+    parent?.remove(node);
+    group.add(node);
+  }
+  // Give each multi-part furnishing a pivot at its own center. This keeps
+  // rotations local to a bench/banner/plant instead of orbiting the gym origin.
+  for (const group of editableGroups.values()) {
+    group.updateMatrixWorld(true);
+    const center = new THREE.Box3().setFromObject(group).getCenter(new THREE.Vector3());
+    group.position.copy(center);
+    for (const part of group.children) part.position.sub(center);
+    group.updateMatrixWorld(true);
+  }
   return root;
+}
+
+function makeAddedDecoration(kind, id) {
+  const group = new THREE.Group();
+  group.name = `Placed ${kind}`;
+  group.userData.editGroup = id;
+  group.userData.feature = kind === 'plant' ? 'plant' : 'furniture';
+  group.userData.variant = kind === 'chair' ? 'seat' : kind;
+  const mat = (color, roughness = .62, metalness = .05) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const addBox = (name, x, y, z, w, h, d, material) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.name = name; mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh;
+  };
+  if (kind === 'chair') {
+    const frame = mat('#626c7a', .32, .55), cushion = mat('#29364b');
+    addBox('Chair seat', 0, .48, 0, .85, .14, .78, cushion);
+    addBox('Chair back', 0, .92, -.31, .85, .78, .12, cushion);
+    for (const x of [-.32, .32]) for (const z of [-.27, .27]) addBox('Chair leg', x, .22, z, .08, .45, .08, frame);
+  } else if (kind === 'table') {
+    const top = mat('#8b493a'), frame = mat('#515b6c', .34, .48);
+    addBox('Table top', 0, .72, 0, 1.65, .16, 1.0, top);
+    for (const x of [-.68, .68]) for (const z of [-.38, .38]) addBox('Table leg', x, .35, z, .10, .7, .10, frame);
+  } else if (kind === 'plant') {
+    const pot = mat('#e0dadd', .35), soil = mat('#443629'), leaf = mat('#338c56', .8);
+    const planter = new THREE.Mesh(new THREE.CylinderGeometry(.42, .34, .62, 16), pot); planter.position.y = .31; group.add(planter);
+    const earth = new THREE.Mesh(new THREE.CylinderGeometry(.31, .31, .04, 16), soil); earth.position.y = .63; group.add(earth);
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI * 2 / 9, blade = new THREE.Mesh(new THREE.SphereGeometry(.19, 8, 6), leaf);
+      blade.scale.set(.55, 1.9, .38); blade.position.set(Math.cos(a) * .24, .98 + (i % 3) * .12, Math.sin(a) * .24); blade.rotation.z = Math.cos(a) * -.5; blade.rotation.x = Math.sin(a) * .4; group.add(blade);
+    }
+  } else if (kind === 'trophy') {
+    const gold = mat('#e5b64a', .2, .72), dark = mat('#43516a', .3, .5);
+    addBox('Trophy base', 0, .12, 0, .7, .18, .48, dark);
+    addBox('Trophy stem', 0, .36, 0, .16, .32, .16, gold);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(.22, .42, .46, 12, 1, true), gold); cup.position.y = .76; cup.castShadow = true; group.add(cup);
+  }
+  group.userData.placedDecoration = true;
+  group.userData.decorationType = kind;
+  group.userData.editableRoot = true;
+  return group;
+}
+
+function discardAddedDecoration(group) {
+  group.parent?.remove(group);
+  group.traverse(object => {
+    if (!object.isMesh) return;
+    object.geometry?.dispose();
+    for (const material of (Array.isArray(object.material) ? object.material : [object.material])) material?.dispose();
+  });
+}
+
+function initializeEditableRoom(model, config = {}) {
+  const w = world;
+  for (const [id, group] of w.editGroups) {
+    if (group.userData.placedDecoration) discardAddedDecoration(group);
+    else {
+      if (group.userData.templatePosition) group.position.copy(group.userData.templatePosition);
+      if (group.userData.templateRotation) group.rotation.copy(group.userData.templateRotation);
+      group.userData.manualVisible = true;
+      group.visible = true;
+    }
+  }
+  w.pendingGroup = null;
+  if (w.selectedGroup || w.selectionHelper) chooseEditableGroup(null);
+  w.editGroups.clear();
+  model.traverse(object => { if (object.userData.editableRoot && object.userData.editGroup) w.editGroups.set(object.userData.editGroup, object); });
+  for (const group of w.editGroups.values()) {
+    group.userData.templatePosition ||= group.position.clone();
+    group.userData.templateRotation ||= group.rotation.clone();
+  }
+  for (const [id, saved] of Object.entries(config.decorations || {})) {
+    const group = w.editGroups.get(id);
+    if (!group || !saved) continue;
+    if (Array.isArray(saved.position)) group.position.fromArray(saved.position);
+    if (Array.isArray(saved.rotation)) group.rotation.set(saved.rotation[0] || 0, saved.rotation[1] || 0, saved.rotation[2] || 0);
+    group.userData.manualVisible = saved.visible !== false;
+    group.visible = group.userData.manualVisible;
+  }
+  for (const saved of config.placedDecorations || []) {
+    if (!saved?.id || !['chair', 'table', 'plant', 'trophy'].includes(saved.type) || w.editGroups.has(saved.id)) continue;
+    const group = makeAddedDecoration(saved.type, saved.id);
+    if (Array.isArray(saved.position)) group.position.fromArray(saved.position);
+    if (Array.isArray(saved.rotation)) group.rotation.set(saved.rotation[0] || 0, saved.rotation[1] || 0, saved.rotation[2] || 0);
+    group.userData.manualVisible = saved.visible !== false;
+    group.visible = group.userData.manualVisible;
+    model.add(group); w.editGroups.set(saved.id, group);
+  }
+}
+
+function editorLabel(text) {
+  const scene = world?.host?.closest('.gs-scene');
+  const panel = scene?.closest('.ground-space') || scene;
+  const label = panel?.querySelector('[data-gs-selection]');
+  if (label) label.textContent = text;
+}
+
+function chooseEditableGroup(group) {
+  const w = world;
+  if (w.selectionHelper) { w.scene.remove(w.selectionHelper); w.selectionHelper.geometry.dispose(); w.selectionHelper.material.dispose(); }
+  w.selectedGroup = group || null;
+  w.selectionHelper = group ? new THREE.BoxHelper(group, '#ffd166') : null;
+  if (w.selectionHelper) w.scene.add(w.selectionHelper);
+  editorLabel(group ? `${group.userData.editGroup} selected · drag to move · press R to rotate` : 'Select a furnishing or decoration in the room');
+}
+
+function saveEditableRoom() {
+  const w = world, config = w.config || (w.config = {});
+  config.decorations = {};
+  config.placedDecorations = [];
+  for (const [id, group] of w.editGroups) {
+    const record = { position: group.position.toArray(), rotation: [group.rotation.x, group.rotation.y, group.rotation.z], visible: group.userData.manualVisible !== false };
+    if (group.userData.placedDecoration) config.placedDecorations.push({ id, type: group.userData.decorationType, ...record });
+    else config.decorations[id] = record;
+  }
+  w.onSave?.();
+}
+
+function resetEditableFurnishings() {
+  const w = world;
+  for (const [id, group] of [...w.editGroups]) {
+    if (group.userData.placedDecoration) { discardAddedDecoration(group); w.editGroups.delete(id); }
+    else {
+      group.position.copy(group.userData.templatePosition || new THREE.Vector3());
+      group.rotation.copy(group.userData.templateRotation || new THREE.Euler());
+      group.userData.manualVisible = true;
+      group.visible = true;
+    }
+  }
+  w.pendingGroup = null;
+  chooseEditableGroup(null);
+}
+
+function pointerGroundPoint(event) {
+  const w = world, rect = w.renderer.domElement.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const pointer = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+  w.raycaster.setFromCamera(pointer, w.camera);
+  const point = new THREE.Vector3();
+  return w.raycaster.ray.intersectPlane(w.groundPlane, point) ? point : null;
+}
+
+function placeWithinRoom(group, x, z) {
+  const w = world;
+  const wasVisible = group.visible;
+  group.visible = true;
+  group.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(group), size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  group.visible = wasVisible;
+  const offsetX = center.x - group.position.x, offsetZ = center.z - group.position.z;
+  const halfX = Math.max(.25, size.x / 2), halfZ = Math.max(.25, size.z / 2);
+  const gx = Math.round(x * 2) / 2, gz = Math.round(z * 2) / 2;
+  const cx = gx + offsetX, cz = gz + offsetZ;
+  if (cx - halfX < -6.55 || cx + halfX > 6.55 || cz - halfZ < -4.65 || cz + halfZ > 4.65) return null;
+  // Keep the entire permanent battlefield clear of placeable furnishings.
+  const overlapX = cx + halfX > -3.48 && cx - halfX < 3.48;
+  const overlapZ = cz + halfZ > -2.9 && cz - halfZ < 1.4;
+  if (overlapX && overlapZ) return null;
+  return { x: gx, z: gz };
+}
+
+function bindPointerEditor() {
+  const w = world, canvas = w.renderer.domElement;
+  if (w.pointerCanvas === canvas) return;
+  w.pointerCleanup?.();
+  w.pointerCanvas = canvas;
+  canvas.tabIndex = 0;
+  const onDown = event => {
+    if (w.mode !== 'editor' || !w.model) return;
+    const point = pointerGroundPoint(event);
+    if (w.pendingGroup && point) {
+      const position = placeWithinRoom(w.pendingGroup, point.x, point.z);
+      if (!position) { editorLabel('That spot is outside the room or blocks the battlefield'); return; }
+      const kind = w.pendingGroup.userData.decorationType;
+      if ((w.config.inventory?.[kind] || 0) < 1) { discardAddedDecoration(w.pendingGroup); w.editGroups.delete(w.pendingGroup.userData.editGroup); w.pendingGroup = null; editorLabel(`No ${kind} in decoration inventory · buy one first`); return; }
+      w.config.inventory[kind]--;
+      w.pendingGroup.visible = true; w.pendingGroup.position.set(position.x, 0, position.z);
+      w.pendingGroup.userData.purchased = true;
+      w.pendingGroup = null; canvas.style.cursor = 'grab';
+      chooseEditableGroup(null); saveEditableRoom();
+      editorLabel('Decoration placed · drag it to adjust position');
+      event.preventDefault(); return;
+    }
+    const rect = canvas.getBoundingClientRect(), pointer = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    w.raycaster.setFromCamera(pointer, w.camera);
+    const hit = w.raycaster.intersectObject(w.model, true).find(result => {
+      let node = result.object;
+      while (node && !node.userData.editableRoot) node = node.parent;
+      result.editableGroup = node; return !!node;
+    });
+    if (!hit?.editableGroup || !point) { chooseEditableGroup(null); return; }
+    chooseEditableGroup(hit.editableGroup);
+    w.dragging = { group: hit.editableGroup, offsetX: hit.editableGroup.position.x - point.x, offsetZ: hit.editableGroup.position.z - point.z };
+    canvas.setPointerCapture?.(event.pointerId); canvas.style.cursor = 'grabbing'; event.preventDefault();
+  };
+  const onMove = event => {
+    if (w.mode !== 'editor') return;
+    const point = pointerGroundPoint(event);
+    if (w.pendingGroup && point) {
+      const position = placeWithinRoom(w.pendingGroup, point.x, point.z);
+      w.pendingGroup.visible = !!position;
+      if (position) w.pendingGroup.position.set(position.x, 0, position.z);
+      editorLabel(position ? `Place ${w.pendingGroup.userData.decorationType} · click to confirm` : 'Move away from the boundary and battlefield');
+    } else if (w.dragging && point) {
+      const position = placeWithinRoom(w.dragging.group, point.x + w.dragging.offsetX, point.z + w.dragging.offsetZ);
+      if (position) w.dragging.group.position.set(position.x, w.dragging.group.position.y, position.z);
+    } else if (!w.pendingGroup) {
+      const rect = canvas.getBoundingClientRect(), p = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+      w.raycaster.setFromCamera(p, w.camera);
+      const hit = w.raycaster.intersectObject(w.model, true).find(r => { let n = r.object; while (n && !n.userData.editableRoot) n = n.parent; return !!n; });
+      canvas.style.cursor = hit ? 'grab' : 'default';
+    }
+  };
+  const onUp = () => { if (w.dragging) { w.dragging = null; canvas.style.cursor = 'grab'; saveEditableRoom(); } };
+  const onKey = event => {
+    if (w.mode !== 'editor' || !w.selectedGroup) return;
+    if (event.key.toLowerCase() === 'r') { w.selectedGroup.rotation.y += Math.PI / 12; saveEditableRoom(); }
+  };
+  canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp); canvas.addEventListener('keydown', onKey);
+  w.pointerCleanup = () => { canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('keydown', onKey); };
+}
+
+function bindEditorButtons(scene) {
+  const w = world;
+  if (w.editorScene === scene) return;
+  w.editorScene?.removeEventListener('click', w.editorClick);
+  w.editorScene = scene;
+  w.editorClick = event => {
+    const button = event.target.closest('[data-gs-edit]');
+    if (!button) return;
+    event.preventDefault();
+    const action = button.dataset.gsEdit;
+    if (action === 'buy') {
+      const kind = scene.querySelector('[data-gs-place-type]')?.value;
+      const cost = DECORATION_COSTS[kind];
+      Promise.resolve(w.onPurchase ? w.onPurchase(kind, cost) : true).then(ok => {
+        if (ok) {
+          w.config.inventory ||= {}; w.config.inventory[kind] = (w.config.inventory[kind] || 0) + 1;
+          w.onSave?.();
+          editorLabel(`Purchased ${kind} · ${w.config.inventory[kind]} ready to place`);
+        } else editorLabel(`Not enough gym funds to buy ${kind} · costs ${cost}`);
+      });
+    } else if (action === 'place') {
+      const kind = scene.querySelector('[data-gs-place-type]')?.value;
+      if (!['chair', 'table', 'plant', 'trophy'].includes(kind)) return;
+      if (!w.model) { editorLabel('The Blender gym is still loading · try again in a moment'); return; }
+      if ((w.config.inventory?.[kind] || 0) < 1) { editorLabel(`Buy a ${kind} before placing it · ${DECORATION_COSTS[kind]} funds`); return; }
+      if (w.pendingGroup) { discardAddedDecoration(w.pendingGroup); w.editGroups.delete(w.pendingGroup.userData.editGroup); }
+      const id = `decoration-${kind}-${Date.now()}`;
+      const group = makeAddedDecoration(kind, id); group.visible = false; w.model.add(group); w.editGroups.set(id, group); w.pendingGroup = group;
+      editorLabel(`Move over a free floor tile and click to place the ${kind}`);
+    } else if (action === 'rotate' && w.selectedGroup) {
+      w.selectedGroup.rotation.y += Math.PI / 12; saveEditableRoom();
+    } else if (action === 'remove' && w.selectedGroup) {
+      const group = w.selectedGroup;
+      if (group.userData.placedDecoration) { discardAddedDecoration(group); w.editGroups.delete(group.userData.editGroup); }
+      else { group.userData.manualVisible = false; group.visible = false; }
+      w.selectedGroup = null; chooseEditableGroup(null); saveEditableRoom();
+    } else if (action === 'reset') {
+      resetEditableFurnishings();
+      applySettings(w.host?.closest('.gs-scene') || scene);
+      saveEditableRoom(); editorLabel('Movable furnishings reset to the original room layout');
+    } else if (action === 'reset-room') {
+      Object.assign(w.config, { floor: 'stone', wall: 'slate', court: 'original', curtains: 'original', light: 'cool',
+        furniture: 'bench', banner: true, plants: true, floorColor: '#b5b9c6', wallColor: '#aebbd2', courtColor: '#a91635',
+        borderColor: '#3d4656', lineColor: '#f7f5f2', accentColor: '#e03545', ceilingColor: '#293142', curtainColor: '#c82a3b',
+        floorFinish: 'polished', wallFinish: 'painted', courtFinish: 'sport' });
+      for (const control of scene.querySelectorAll('[data-gs-setting]')) {
+        const key = control.dataset.gsSetting;
+        const value = w.config[key];
+        control.value = typeof value === 'boolean' ? (value ? 'yes' : 'no') : value;
+      }
+      resetEditableFurnishings();
+      applySettings(w.host?.closest('.gs-scene') || scene);
+      saveEditableRoom(); editorLabel('Original room design restored · purchased inventory kept');
+    }
+  };
+  scene.addEventListener('click', w.editorClick);
 }
 
 function buildWorld() {
@@ -416,7 +726,9 @@ function buildWorld() {
   editorPads.visible = false;
 
   return { scene, camera, renderer, room, roof, floorParts, decor, editorPads, floorMaterial, floorTileMaterials: tileMaterials, wallMaterial, wallWarm, courtMaterial, bannerMaterial: banner, glowMaterial: glassMaterial, key, fill,
-    model: null, modelPromise: null,
+    model: null, modelPromise: null, config: {}, onSave: null, editGroups: new Map(), selectedGroup: null,
+    selectionHelper: null, pendingGroup: null, dragging: null, raycaster: new THREE.Raycaster(),
+    groundPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), .02), pointerCanvas: null, pointerCleanup: null, editorScene: null, editorClick: null,
     currentTarget: new THREE.Vector3(0, 1.8, 0), mode: null, transition: null, host: null, resizeObserver: null,
     // Rest from G2’s open entrance, then rise over the room for editing.
     restPosition: new THREE.Vector3(0, 4.0, -16.4), restTarget: new THREE.Vector3(0, 1.55, 0),
@@ -445,18 +757,31 @@ function animate(now) {
     }
   }
   if (!w.transition) w.camera.lookAt(w.currentTarget);
+  w.selectionHelper?.update();
   w.renderer.render(w.scene, w.camera);
   requestAnimationFrame(animate);
 }
 
 function settingsFor(stage) {
   const style = getComputedStyle(stage);
-  const select = name => stage.querySelector(`[data-gs-setting="${name}"]`)?.value;
+  const editorRoot = stage.closest('.ground-space') || stage;
+  const select = name => editorRoot.querySelector(`[data-gs-setting="${name}"]`)?.value;
   return {
     floor: style.getPropertyValue('--gs-floor').trim() || '#98735c',
     wall: style.getPropertyValue('--gs-wall').trim() || '#743c3c',
     court: select('court') || 'original',
+    floorColor: select('floorColor') || null,
+    wallColor: select('wallColor') || null,
+    courtColor: select('courtColor') || null,
+    borderColor: select('borderColor') || '#3d4656',
+    lineColor: select('lineColor') || '#f7f5f2',
+    accentColor: select('accentColor') || '#e03545',
+    ceilingColor: select('ceilingColor') || '#293142',
+    floorFinish: select('floorFinish') || 'polished',
+    wallFinish: select('wallFinish') || 'painted',
+    courtFinish: select('courtFinish') || 'sport',
     curtains: select('curtains') || 'original',
+    curtainColor: select('curtainColor') || null,
     lightTone: select('light') || 'cool',
     light: Number(style.getPropertyValue('--gs-light').trim()) || 1,
     furniture: select('furniture') || 'bench',
@@ -472,14 +797,18 @@ function applySettings(stage) {
   const curtainColors = { scarlet: '#bc2440', cyan: '#278da6', emerald: '#31794d', gold: '#b88d32' };
   const lightingColors = { warm: '#ffd7a3', bright: '#fff9ee', cool: '#b8d9ff' };
   const toneColor = lightingColors[setting.lightTone] || lightingColors.cool;
-  w.floorMaterial.color.set(setting.floor);
-  w.wallMaterial.color.set(setting.wall);
-  w.wallWarm.color.set(setting.wall).lerp(new THREE.Color('#dce7fa'), 0.58);
-  w.courtMaterial.color.set(courtColors[setting.court] || '#a91635');
-  w.bannerMaterial.color.set(curtainColors[setting.curtains] || '#c82a3b');
+  const floorHex = setting.floorColor || setting.floor;
+  const wallHex = setting.wallColor || setting.wall;
+  const courtHex = setting.courtColor || courtColors[setting.court] || '#a91635';
+  const curtainHex = setting.curtainColor || curtainColors[setting.curtains] || '#c82a3b';
+  w.floorMaterial.color.set(floorHex);
+  w.wallMaterial.color.set(wallHex);
+  w.wallWarm.color.set(wallHex).lerp(new THREE.Color('#dce7fa'), 0.58);
+  w.courtMaterial.color.set(courtHex);
+  w.bannerMaterial.color.set(curtainHex);
   w.glowMaterial.color.set(toneColor);
   w.glowMaterial.emissive.set(toneColor);
-  const floorColor = new THREE.Color(setting.floor);
+  const floorColor = new THREE.Color(floorHex);
   [1, 0.95, 1.04, 0.9].forEach((shade, index) => w.floorTileMaterials[index].color.copy(floorColor).multiplyScalar(shade));
   w.key.intensity = 3.2 * setting.light;
   w.fill.intensity = 45 * setting.light;
@@ -498,35 +827,46 @@ function applySettings(stage) {
     w.room.children.forEach(item => { if (item.userData.isBanner) item.visible = true; });
   }
   if (w.model) {
-    const floorColor = new THREE.Color(setting.floor);
-    const wallColor = new THREE.Color(setting.wall).lerp(new THREE.Color('#dce7fa'), 0.58);
-    const courtColor = courtColors[setting.court] ? new THREE.Color(courtColors[setting.court]) : null;
-    const curtainColor = curtainColors[setting.curtains] ? new THREE.Color(curtainColors[setting.curtains]) : null;
+    const floorColor = new THREE.Color(floorHex);
+    const wallColor = new THREE.Color(wallHex);
+    const courtColor = new THREE.Color(courtHex);
+    const curtainColor = new THREE.Color(curtainHex);
+    const borderColor = new THREE.Color(setting.borderColor);
+    const lineColor = new THREE.Color(setting.lineColor);
+    const accentColor = new THREE.Color(setting.accentColor);
+    const ceilingColor = new THREE.Color(setting.ceilingColor);
+    const finish = {
+      polished: { roughness: .2, metalness: .22 }, matte: { roughness: .82, metalness: .02 },
+      stone: { roughness: .65, metalness: .05 }, rubber: { roughness: .72, metalness: .01 },
+      painted: { roughness: .58, metalness: .04 }, metal: { roughness: .3, metalness: .62 },
+      sport: { roughness: .38, metalness: .08 }
+    };
     const lightColor = new THREE.Color(toneColor);
     w.model.traverse(object => {
       // Hide only the ceiling assembly. Hiding its ancestors also hid the entire
       // imported room, which made the overhead editor look blank.
       if (object.userData.feature === 'ceiling') object.visible = setting.mode !== 'editor';
       if (object.userData.feature === 'editor-pads') object.visible = setting.mode === 'editor';
-      if (object.userData.feature === 'furniture') object.visible = object.userData.variant === setting.furniture;
-      if (object.userData.feature === 'banner') object.visible = setting.banner;
-      if (object.userData.feature === 'plant') object.visible = setting.plants;
+      if (object.userData.feature === 'furniture' && !object.userData.placedDecoration && object.userData.editGroup) {
+        object.visible = object.userData.manualVisible !== false && (setting.furniture === 'all' || object.userData.variant === setting.furniture);
+      }
+      if (object.userData.feature === 'banner' && object.userData.editGroup) object.visible = setting.banner && object.userData.manualVisible !== false;
+      if (object.userData.feature === 'plant' && object.userData.editGroup) object.visible = setting.plants && object.userData.manualVisible !== false;
       if (object.isMesh) {
         const mats = Array.isArray(object.material) ? object.material : [object.material];
         for (const mat of mats) {
           if (!mat?.color) continue;
-          if (mat.name === 'GymFloor') mat.color.copy(floorColor);
+          if (mat.name === 'GymFloor') { mat.color.copy(floorColor); Object.assign(mat, finish[setting.floorFinish] || finish.polished); }
+          if (mat.name === 'Floor_Grout') mat.color.copy(floorColor).multiplyScalar(.62);
           if (mat.name === 'WallFinish') mat.color.copy(wallColor);
-          if (mat.name === 'CourtSurface') {
-            mat.userData.gymOriginalColor ||= mat.color.clone();
-            if (courtColor) mat.color.copy(courtColor);
-            else mat.color.copy(mat.userData.gymOriginalColor);
-          }
-          if (mat.name === 'Banner Red Cloth') {
-            mat.userData.gymOriginalColor ||= mat.color.clone();
-            if (curtainColor) mat.color.copy(curtainColor);
-            else mat.color.copy(mat.userData.gymOriginalColor);
-          }
+          if (mat.name === 'WallFinish') Object.assign(mat, finish[setting.wallFinish] || finish.painted);
+          if (mat.name === 'CourtSurface') { mat.color.copy(courtColor); Object.assign(mat, finish[setting.courtFinish] || finish.sport); }
+          if (mat.name === 'Banner Red Cloth') mat.color.copy(curtainColor);
+          if (mat.name === 'Battlefield Border') mat.color.copy(borderColor);
+          if (mat.name === 'Battlefield Markings' || mat.name === 'Battlefield Medallion White') mat.color.copy(lineColor);
+          if (mat.name === 'Battlefield Medallion Dark') mat.color.copy(borderColor);
+          if (mat.name === 'Battlefield Medallion Red' || mat.name === 'Gym_Red' || mat.name === 'Banner_Red_Stripe' || mat.name === 'Screen_Red_Glow') mat.color.copy(accentColor);
+          if (mat.name === 'Wall_Dark_Trim' || mat.name === 'Cutaway_Concrete') mat.color.copy(ceilingColor);
           if (mat.name === 'Cool White Luminous Glass') {
             mat.userData.gymOriginalColor ||= mat.color.clone();
             mat.userData.gymOriginalEmissive ||= mat.emissive.clone();
@@ -555,9 +895,10 @@ function applySettings(stage) {
   }
 }
 
-export function mountGymScene(stage) {
+export function mountGymScene(stage, config = {}, onSave = null, onPurchase = null) {
   if (!stage) return;
   try {
+    world = world || null;
     if (!world) {
       world = buildWorld();
       world.camera.position.copy(world.restPosition);
@@ -566,9 +907,10 @@ export function mountGymScene(stage) {
       world.mode = 'standard';
       // The deployed site uses long-lived static asset caching. Keep the model URL
       // versioned with the scene so browsers don't silently reuse the old room.
-      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-blender-builder-20261210').then(model => {
+      world.modelPromise = loadGymModel('./ground-gym-g2.glb?v=g2-room-editor-20261211-v2').then(model => {
         if (!world) return;
         world.model = model;
+        initializeEditableRoom(model, world.config);
         world.room.visible = false;
         world.roof.visible = true;
         world.floorParts.visible = false;
@@ -596,6 +938,13 @@ export function mountGymScene(stage) {
       });
       requestAnimationFrame(animate);
     }
+    world.config = config && typeof config === 'object' ? config : world.config || {};
+    world.config.decorations ||= {};
+    world.config.placedDecorations ||= [];
+    world.config.inventory ||= {};
+    world.onSave = typeof onSave === 'function' ? onSave : world.onSave;
+    world.onPurchase = typeof onPurchase === 'function' ? onPurchase : world.onPurchase;
+    if (world.model) initializeEditableRoom(world.model, world.config);
     if (world.host !== stage) {
       world.resizeObserver?.disconnect();
       stage.appendChild(world.renderer.domElement);
@@ -611,7 +960,10 @@ export function mountGymScene(stage) {
       world.resizeObserver.observe(stage);
     }
     stage.closest('.gs-scene')?.classList.add('gs-scene-three-ready');
-    applySettings(stage.closest('.gs-scene') || stage);
+    const scene = stage.closest('.gs-scene') || stage;
+    const editorRoot = scene.closest('.ground-space') || scene;
+    bindPointerEditor(); bindEditorButtons(editorRoot);
+    applySettings(scene);
     return world.transition?.finished || Promise.resolve();
   } catch (error) {
     console.error('GymSimu 3D gym could not start:', error);

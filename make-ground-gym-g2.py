@@ -1,12 +1,32 @@
 import bpy
 import math
 import os
+import re
 from mathutils import Vector
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 
 def clear_scene():
+    if not bpy.app.background:
+        raise RuntimeError('Run make-ground-gym-g2.py in Blender background mode so it cannot reset an open user scene.')
     bpy.ops.wm.read_factory_settings(use_empty=True)
+
+def decorate_metadata(obj, name, collection):
+    feature = {'Battle_Mat': 'battlefield', 'Wall_Banners': 'banner', 'Benches': 'furniture', 'Potted_Plants': 'plant'}.get(collection.name, 'architecture')
+    obj['feature'] = feature
+    if feature == 'furniture':
+        obj['variant'] = 'seat' if name.startswith('Bench_Side_') else 'bench'
+    patterns = {
+        'furniture': r'Bench_(?:Cushion|Frame|Leg)_(-?\d+(?:\.\d+)?)',
+        'seat': r'Bench_Side_(?:Top|Base)_(-?\d+(?:\.\d+)?)',
+        'plant': r'(?:Planter|Leaf)_(-?\d+(?:\.\d+)?)',
+        'banner': r'Banner_(?:Bar|Cloth|Stripe|Emblem)_(-?\d+(?:\.\d+)?)'
+    }
+    pattern = patterns.get('seat' if name.startswith('Bench_Side_') else feature)
+    match = re.match(pattern, name) if pattern else None
+    if match:
+        number = match.group(1).replace('-', 'm').replace('.', '_')
+        obj['editGroup'] = ('seat' if feature == 'furniture' and name.startswith('Bench_Side_') else feature) + '-' + number
 
 def get_or_create_collection(name, parent=None):
     if name in bpy.data.collections:
@@ -50,9 +70,7 @@ def add_box(name, loc, size, mat, col):
     for c in list(obj.users_collection):
         c.objects.unlink(obj)
     col.objects.link(obj)
-    obj['feature'] = {'Battle_Mat': 'battlefield', 'Wall_Banners': 'banner', 'Benches': 'furniture', 'Potted_Plants': 'plant'}.get(col.name, 'architecture')
-    if col.name == 'Benches':
-        obj['variant'] = 'seat' if name.startswith('Bench_Side_') else 'bench'
+    decorate_metadata(obj, name, col)
     return obj
 
 def add_cylinder(name, loc, radius, depth, mat, col, rot_euler=(0, 0, 0), vertices=36):
@@ -63,13 +81,13 @@ def add_cylinder(name, loc, radius, depth, mat, col, rot_euler=(0, 0, 0), vertic
     for c in list(obj.users_collection):
         c.objects.unlink(obj)
     col.objects.link(obj)
-    obj['feature'] = {'Battle_Mat': 'battlefield', 'Wall_Banners': 'banner', 'Benches': 'furniture', 'Potted_Plants': 'plant'}.get(col.name, 'architecture')
+    decorate_metadata(obj, name, col)
     return obj
 
 def build_gym_room():
     clear_scene()
     scene = bpy.context.scene
-    scene.render.engine = 'CYCLES'
+    scene.render.engine = 'BLENDER_EEVEE'
 
     # Pure white world background (#FFFFFF)
     world = bpy.data.worlds.new("White_World")
@@ -96,6 +114,11 @@ def build_gym_room():
     m_shell = make_material("Cutaway_Concrete", (0.80, 0.81, 0.83), metallic=0.0, roughness=0.75)
     m_red = make_material("Gym_Red", (0.88, 0.19, 0.17), metallic=0.05, roughness=0.4)
     m_court = make_material("CourtSurface", (0.88, 0.19, 0.17), metallic=0.05, roughness=0.34)
+    m_border = make_material("Battlefield Border", (0.24, 0.27, 0.32), metallic=0.42, roughness=0.3)
+    m_lines = make_material("Battlefield Markings", (0.97, 0.98, 0.99), metallic=0.05, roughness=0.3)
+    m_medallion = make_material("Battlefield Medallion Dark", (0.24, 0.27, 0.32), metallic=0.55, roughness=0.25)
+    m_medallion_red = make_material("Battlefield Medallion Red", (0.88, 0.19, 0.17), metallic=0.18, roughness=0.22)
+    m_medallion_white = make_material("Battlefield Medallion White", (0.97, 0.98, 0.99), metallic=0.12, roughness=0.24)
     m_banner = make_material("Banner Red Cloth", (0.88, 0.19, 0.17), metallic=0.05, roughness=0.5)
     m_stripe = make_material("Banner_Red_Stripe", (0.76, 0.13, 0.12), metallic=0.05, roughness=0.5)
     m_silver = make_material("Brushed_Silver", (0.64, 0.67, 0.72), metallic=0.75, roughness=0.28)
@@ -159,21 +182,21 @@ def build_gym_room():
     # 2. Battle Mat
     my, mw, md = 0.75, 6.2, 4.0
     add_box("Mat_Surface", (0, my, 0.02), (mw, md, 0.04), m_court, col_mat)
-    add_box("Mat_Frame_N", (0, my - md/2 - 0.08, 0.025), (mw + 0.24, 0.10, 0.05), m_steel, col_mat)
-    add_box("Mat_Frame_S", (0, my + md/2 + 0.08, 0.025), (mw + 0.24, 0.10, 0.05), m_steel, col_mat)
-    add_box("Mat_Frame_W", (-mw/2 - 0.08, my, 0.025), (0.10, md + 0.06, 0.05), m_steel, col_mat)
-    add_box("Mat_Frame_E", (mw/2 + 0.08, my, 0.025), (0.10, md + 0.06, 0.05), m_steel, col_mat)
+    add_box("Mat_Frame_N", (0, my - md/2 - 0.08, 0.025), (mw + 0.24, 0.10, 0.05), m_border, col_mat)
+    add_box("Mat_Frame_S", (0, my + md/2 + 0.08, 0.025), (mw + 0.24, 0.10, 0.05), m_border, col_mat)
+    add_box("Mat_Frame_W", (-mw/2 - 0.08, my, 0.025), (0.10, md + 0.06, 0.05), m_border, col_mat)
+    add_box("Mat_Frame_E", (mw/2 + 0.08, my, 0.025), (0.10, md + 0.06, 0.05), m_border, col_mat)
 
     iw, id_ = mw - 0.38, md - 0.38
-    add_box("Mat_Line_N", (0, my - id_/2, 0.043), (iw + 0.055, 0.055, 0.008), m_emblem_w, col_mat)
-    add_box("Mat_Line_S", (0, my + id_/2, 0.043), (iw + 0.055, 0.055, 0.008), m_emblem_w, col_mat)
-    add_box("Mat_Line_W", (-iw/2, my, 0.043), (0.055, id_, 0.008), m_emblem_w, col_mat)
-    add_box("Mat_Line_E", (iw/2, my, 0.043), (0.055, id_, 0.008), m_emblem_w, col_mat)
-    add_box("Mat_Center_N", (0, my - (id_/4 + 0.34), 0.043), (0.055, id_/2 - 0.68, 0.008), m_emblem_w, col_mat)
-    add_box("Mat_Center_S", (0, my + (id_/4 + 0.34), 0.043), (0.055, id_/2 - 0.68, 0.008), m_emblem_w, col_mat)
-    add_cylinder("Mat_Medallion_Outer", (0, my, 0.065), 0.54, 0.05, m_steel, col_mat, vertices=48)
-    add_cylinder("Mat_Medallion_Red", (0, my, 0.068), 0.44, 0.052, m_red, col_mat, vertices=48)
-    add_cylinder("Mat_Medallion_Button", (0, my, 0.072), 0.14, 0.056, m_emblem_w, col_mat, vertices=32)
+    add_box("Mat_Line_N", (0, my - id_/2, 0.043), (iw + 0.055, 0.055, 0.008), m_lines, col_mat)
+    add_box("Mat_Line_S", (0, my + id_/2, 0.043), (iw + 0.055, 0.055, 0.008), m_lines, col_mat)
+    add_box("Mat_Line_W", (-iw/2, my, 0.043), (0.055, id_, 0.008), m_lines, col_mat)
+    add_box("Mat_Line_E", (iw/2, my, 0.043), (0.055, id_, 0.008), m_lines, col_mat)
+    add_box("Mat_Center_N", (0, my - (id_/4 + 0.34), 0.043), (0.055, id_/2 - 0.68, 0.008), m_lines, col_mat)
+    add_box("Mat_Center_S", (0, my + (id_/4 + 0.34), 0.043), (0.055, id_/2 - 0.68, 0.008), m_lines, col_mat)
+    add_cylinder("Mat_Medallion_Outer", (0, my, 0.065), 0.54, 0.05, m_medallion, col_mat, vertices=48)
+    add_cylinder("Mat_Medallion_Red", (0, my, 0.068), 0.44, 0.052, m_medallion_red, col_mat, vertices=48)
+    add_cylinder("Mat_Medallion_Button", (0, my, 0.072), 0.14, 0.056, m_medallion_white, col_mat, vertices=32)
 
     # 3. Columns & Sconces
     for cx in [-5.8, -4.1, -2.4, 2.4, 4.1, 5.8]:
@@ -233,14 +256,14 @@ def build_gym_room():
             for c in list(leaf.users_collection):
                 c.objects.unlink(leaf)
             col_plants.objects.link(leaf)
-            leaf['feature'] = 'plant'
+            decorate_metadata(leaf, leaf.name, col_plants)
 
-    # Preview camera is angled from the open entrance toward the rear wall.
-    bpy.ops.object.camera_add(location=(10.5, 12.5, 11.5))
+    # Straight-on entrance camera with a small downward pitch.
+    bpy.ops.object.camera_add(location=(0, 15.5, 5.3))
     cam = bpy.context.active_object
     cam.name = "G2_Resting_Camera"
     cam.data.lens = 48
-    direction = Vector((0, 0, 1.4)) - cam.location
+    direction = Vector((0, 0, 1.5)) - cam.location
     cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
     scene.camera = cam
 
@@ -265,8 +288,7 @@ def build_gym_room():
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
     scene.render.filepath = os.path.join(OUT, 'ground-gym-g2-model-preview.png')
-    scene.render.engine = 'CYCLES'
-    scene.cycles.samples = 32
+    scene.render.engine = 'BLENDER_EEVEE'
     scene.render.resolution_percentage = 65
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'ground-gym-g2.blend'))
