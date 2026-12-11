@@ -227,7 +227,9 @@ export class GymArenaManager {
   }
 
   applyDoorwayView() {
-    this.setDoorwayVisible(true);
+    // Keep the front entrance/threshold panel out of the camera sightline so
+    // the gym reads as an open-front interior in both game views.
+    this.setDoorwayVisible(false);
     this.camera.position.copy(ARENA_SPAWN_POINTS.doorwayCamera.pos);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(ARENA_SPAWN_POINTS.doorwayCamera.lookAt);
