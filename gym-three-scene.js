@@ -183,7 +183,7 @@ function initializeEditableRoom(model, config = {}) {
 
 function editorLabel(text) {
   const scene = world?.host?.closest('.gs-scene');
-  const panel = scene?.closest('.ground-space') || scene;
+  const panel = scene?.closest('.command-arena') || scene?.closest('.ground-space') || scene;
   const label = panel?.querySelector('[data-gs-selection]');
   if (label) label.textContent = text;
 }
@@ -637,7 +637,7 @@ function animate(now) {
 
 function settingsFor(stage) {
   const style = getComputedStyle(stage);
-  const editorRoot = stage.closest('.ground-space') || stage;
+  const editorRoot = stage.closest('.command-arena') || stage.closest('.ground-space') || stage;
   const select = name => editorRoot.querySelector(`[data-gs-setting="${name}"]`)?.value;
   return {
     saved: world?.config || {},
@@ -900,7 +900,7 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
     }
     stage.closest('.gs-scene')?.classList.add('gs-scene-three-ready');
     const scene = stage.closest('.gs-scene') || stage;
-    const editorRoot = scene.closest('.ground-space') || scene;
+    const editorRoot = scene.closest('.command-arena') || scene.closest('.ground-space') || scene;
     bindPointerEditor(); bindEditorButtons(editorRoot);
     applySettings(scene);
     return world.transition?.finished || Promise.resolve();
