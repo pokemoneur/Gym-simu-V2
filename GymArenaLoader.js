@@ -186,13 +186,22 @@ export async function loadTexturedArenaGLB(url) {
 export class GymArenaManager {
   constructor(renderer, scene, camera, glbUrl = './models/Pokemon_Gym_Arena_WebGame.glb') {
     this.renderer = renderer; this.scene = scene; this.camera = camera; this.glbUrl = glbUrl;
-    this.arenaRoot = null; this.nodes = {}; this.materials = {}; this.textures = [];
+    this.arenaRoot = null; this.nodes = {}; this.materials = {}; this.textures = []; this.activeField = 'league';
   }
 
   async load() {
     const loaded = await loadTexturedArenaGLB(this.glbUrl);
     this.arenaRoot = loaded.root; this.nodes = loaded.nodes; this.materials = Object.fromEntries(loaded.materials.map(material => [material.name, material]));
     this.textures = loaded.textures.filter(Boolean);
+    this.fieldTextures = {
+      league: this.textures.find(texture => texture.name === 'Battle_Court_Tex') || this.textures[1],
+      dirt: this.textures.find(texture => texture.name === 'Dirt_Training_Field_Tex'),
+    };
+    for (const name of ['Mat_Trim_Red', 'Mat_Trim_Gold', 'Mat_Warm_LED']) {
+      const material = this.materials[name];
+      if (material?.color) material.userData.gymBaseColor = material.color.clone();
+      if (material?.emissive) material.userData.gymBaseEmissive = material.emissive.clone();
+    }
     if (this.nodes.Battle_Court) this.nodes.Battle_Court.position.y = Math.max(this.nodes.Battle_Court.position.y, 0.012);
     this.spawnAnchors = {};
     for (const [side, point] of [['playerSide', ARENA_SPAWN_POINTS.playerSide], ['opponentSide', ARENA_SPAWN_POINTS.opponentSide]]) {
@@ -249,11 +258,28 @@ export class GymArenaManager {
   }
 
   setTheme(themeKey) {
-    const theme = ARENA_THEMES[themeKey]; if (!theme) return;
-    this.materials.Mat_Trim_Red?.color.setHex(theme.trim);
-    this.materials.Mat_Trim_Gold?.color.setHex(theme.gold);
+    const theme = themeKey === 'default' ? null : ARENA_THEMES[themeKey];
+    if (themeKey !== 'default' && !theme) return;
+    const restore = material => { if (material?.userData.gymBaseColor) material.color.copy(material.userData.gymBaseColor); };
+    restore(this.materials.Mat_Trim_Red); restore(this.materials.Mat_Trim_Gold);
     const led = this.materials.Mat_Warm_LED;
-    if (led) { led.color.setHex(theme.led); led.emissive.setHex(theme.led); }
+    if (theme) {
+      this.materials.Mat_Trim_Red?.color.setHex(theme.trim);
+      this.materials.Mat_Trim_Gold?.color.setHex(theme.gold);
+      if (led) { led.color.setHex(theme.led); led.emissive.setHex(theme.led); }
+    } else if (led) {
+      restore(led);
+      if (led.userData.gymBaseEmissive) led.emissive.copy(led.userData.gymBaseEmissive);
+    }
+  }
+
+  setBattlefield(fieldKey) {
+    const key = fieldKey === 'dirt' && this.fieldTextures?.dirt ? 'dirt' : 'league';
+    const material = this.materials.Mat_Battle_Court, texture = this.fieldTextures?.[key];
+    if (!material || !texture) return false;
+    if (material.map !== texture) { material.map = texture; material.needsUpdate = true; }
+    this.activeField = key;
+    return true;
   }
 
   setDoorwayVisible(visible) { if (this.nodes.Entrance_Doorway) this.nodes.Entrance_Doorway.visible = !!visible; }

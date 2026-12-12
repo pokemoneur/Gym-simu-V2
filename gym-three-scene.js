@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g2-textured-arena-20261211-v1';
+import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g4-fields-20261212-v1';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const DECORATION_COSTS = { chair: 250, table: 500, plant: 200, trophy: 750 };
@@ -641,6 +641,8 @@ function settingsFor(stage) {
   const select = name => editorRoot.querySelector(`[data-gs-setting="${name}"]`)?.value;
   return {
     saved: world?.config || {},
+    activeField: world?.config?.activeField || 'dirt',
+    activeRoom: world?.config?.activeRoom || 'default',
     floor: style.getPropertyValue('--gs-floor').trim() || '#98735c',
     wall: style.getPropertyValue('--gs-wall').trim() || '#743c3c',
     court: select('court') || 'original',
@@ -671,6 +673,8 @@ function applySettings(stage) {
   const curtainColors = { scarlet: '#bc2440', cyan: '#278da6', emerald: '#31794d', gold: '#b88d32' };
   const lightingColors = { warm: '#ffd7a3', bright: '#fff9ee', cool: '#b8d9ff' };
   const toneColor = lightingColors[setting.lightTone] || lightingColors.cool;
+  w.arena?.setTheme(setting.activeRoom);
+  w.arena?.setBattlefield(setting.activeField);
   const floorHex = setting.floorColor || setting.floor;
   const wallHex = setting.wallColor || setting.wall;
   const courtHex = setting.courtColor || courtColors[setting.court] || '#a91635';
@@ -822,7 +826,7 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       // Load the authored, textured web-game room once through the arena
       // manager; its root is also the editable room used by the controls.
       world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
-        './models/Pokemon_Gym_Arena_WebGame.glb?v=g2-textured-arena-20261211-v1');
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g4-fields-20261212-v1');
       world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
         world.model = world.arena.arenaRoot || model;
