@@ -186,7 +186,7 @@ export async function loadTexturedArenaGLB(url) {
 export class GymArenaManager {
   constructor(renderer, scene, camera, glbUrl = './models/Pokemon_Gym_Arena_WebGame.glb') {
     this.renderer = renderer; this.scene = scene; this.camera = camera; this.glbUrl = glbUrl;
-    this.arenaRoot = null; this.nodes = {}; this.materials = {}; this.textures = []; this.activeField = 'league';
+    this.arenaRoot = null; this.nodes = {}; this.materials = {}; this.textures = []; this.activeField = 'dirt';
   }
 
   async load() {
