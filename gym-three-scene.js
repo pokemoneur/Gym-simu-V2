@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g4-fields-20261212-v2';
+import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g4-arena-floors-20261213-v1';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const DECORATION_COSTS = { chair: 250, table: 500, plant: 200, trophy: 750 };
@@ -641,7 +641,7 @@ function settingsFor(stage) {
   const select = name => editorRoot.querySelector(`[data-gs-setting="${name}"]`)?.value;
   return {
     saved: world?.config || {},
-    activeField: world?.config?.activeField || 'dirt',
+    activeField: world?.config?.equippedFloor || world?.config?.activeField || 'dirt',
     activeRoom: world?.config?.activeRoom || 'default',
     floor: style.getPropertyValue('--gs-floor').trim() || '#98735c',
     wall: style.getPropertyValue('--gs-wall').trim() || '#743c3c',
@@ -826,7 +826,7 @@ export function mountGymScene(stage, config = {}, onSave = null, onPurchase = nu
       // Load the authored, textured web-game room once through the arena
       // manager; its root is also the editable room used by the controls.
       world.arena = new GymArenaManager(world.renderer, world.scene, world.camera,
-        './models/Pokemon_Gym_Arena_WebGame.glb?v=g4-fields-20261212-v2');
+        './models/Pokemon_Gym_Arena_WebGame.glb?v=g4-arena-floors-20261213-v1');
       world.modelPromise = world.arena.load().then(model => {
         if (!world) return;
         world.model = world.arena.arenaRoot || model;

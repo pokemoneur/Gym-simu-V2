@@ -1,4 +1,5 @@
 import * as THREE from './three.module.js';
+import { ARENA_FLOORS, DEFAULT_ARENA_FLOOR } from './arenaFloors.js?v=g4-arena-floors-20261213-v1';
 
 export const ARENA_THEMES = {
   crimson: { trim: 0xdc1c1e, gold: 0xf5c440, led: 0xffd07a },
@@ -186,17 +187,17 @@ export async function loadTexturedArenaGLB(url) {
 export class GymArenaManager {
   constructor(renderer, scene, camera, glbUrl = './models/Pokemon_Gym_Arena_WebGame.glb') {
     this.renderer = renderer; this.scene = scene; this.camera = camera; this.glbUrl = glbUrl;
-    this.arenaRoot = null; this.nodes = {}; this.materials = {}; this.textures = []; this.activeField = 'dirt';
+    this.arenaRoot = null; this.nodes = {}; this.materials = {}; this.textures = []; this.activeField = DEFAULT_ARENA_FLOOR;
   }
 
   async load() {
     const loaded = await loadTexturedArenaGLB(this.glbUrl);
     this.arenaRoot = loaded.root; this.nodes = loaded.nodes; this.materials = Object.fromEntries(loaded.materials.map(material => [material.name, material]));
     this.textures = loaded.textures.filter(Boolean);
-    this.fieldTextures = {
-      league: this.textures.find(texture => texture.name === 'Battle_Court_Tex') || this.textures[1],
-      dirt: this.textures.find(texture => texture.name === 'Dirt_Training_Field_Tex'),
-    };
+    this.fieldTextures = Object.fromEntries(Object.values(ARENA_FLOORS).map(floor => [
+      floor.id,
+      this.textures.find(texture => texture.name === floor.textureName),
+    ]));
     for (const name of ['Mat_Trim_Red', 'Mat_Trim_Gold', 'Mat_Warm_LED']) {
       const material = this.materials[name];
       if (material?.color) material.userData.gymBaseColor = material.color.clone();
@@ -274,7 +275,7 @@ export class GymArenaManager {
   }
 
   setBattlefield(fieldKey) {
-    const key = fieldKey === 'dirt' && this.fieldTextures?.dirt ? 'dirt' : 'league';
+    const key = ARENA_FLOORS[fieldKey] && this.fieldTextures?.[fieldKey] ? fieldKey : DEFAULT_ARENA_FLOOR;
     const material = this.materials.Mat_Battle_Court, texture = this.fieldTextures?.[key];
     if (!material || !texture) return false;
     if (material.map !== texture) { material.map = texture; material.needsUpdate = true; }

@@ -4,6 +4,7 @@ import zlib from 'node:zlib';
 const root = new URL('../', import.meta.url);
 const modelPath = new URL('models/Pokemon_Gym_Arena_WebGame.glb', root);
 const leaguePath = new URL('models/Pokemon_Gym_League_Battlefield.glb', root);
+const floorAssets = new URL('assets/arena/floors/', root);
 const source = fs.readFileSync(modelPath);
 
 function crc32(buf) {
@@ -69,6 +70,39 @@ function makeDirtPng(width = 2048, height = 1280) {
   }
   return png(width, height, pixels);
 }
+function makeFloorPng(style, width = 1536, height = 960) {
+  const palettes = {
+    futuristic: [[12, 45, 70], [20, 112, 142], [30, 196, 220]],
+    grass: [[22, 75, 43], [44, 132, 61], [89, 169, 79]],
+    fire: [[38, 22, 29], [116, 35, 29], [224, 72, 24]],
+  };
+  const [edgeColor, baseColor, brightColor] = palettes[style];
+  const rgba = Buffer.alloc(width * height * 4);
+  const left=width*.09,right=width*.91,top=height*.1,bottom=height*.9,mx=width/2,my=height/2;
+  const circle=Math.min(width,height)*.16, line=Math.max(4,width*.0035);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const n=(noise(x,y,20)-.5)*34+(noise(x,y,64)-.5)*28+(noise(x,y,190)-.5)*16+(hash2(x,y)-.5)*13;
+    const edge=Math.max(0,Math.min(1,(Math.hypot((x/width*2-1)*.92,(y/height*2-1)*1.04)-.32)/.88));
+    let c=baseColor.map((v,i)=>v*(1-edge)+edgeColor[i]*edge+n);
+    if(style==='futuristic'){
+      const gx=Math.abs((x%96)-48),gy=Math.abs((y%96)-48);
+      if(gx<1.6||gy<1.6)c=[26,206,244];
+      if(gx<3.5||gy<3.5)c=c.map((v,i)=>v*.72+brightColor[i]*.28);
+    }else if(style==='fire'){
+      const cellX=Math.floor(x/62),cellY=Math.floor(y/62),fx=x%62,fy=y%62;
+      const crack=Math.min(Math.abs(fx-(14+hash2(cellX,cellY)*34)),Math.abs(fy-(14+hash2(cellX+7,cellY+3)*34)));
+      if(crack<1.7)c=[255,132+Math.floor(hash2(cellX,cellY)*90),29];
+    }else{
+      const tile=(x%128<2||y%128<2);
+      if(tile)c=c.map(v=>v*.7);
+    }
+    const d=Math.min(Math.abs(x-left),Math.abs(x-right),Math.abs(y-top),Math.abs(y-bottom),Math.abs(x-mx));
+    const ring=Math.abs(Math.hypot(x-mx,y-my)-circle), ringInner=Math.abs(Math.hypot(x-mx,y-my)-circle*.54);
+    if(d<line/2||ring<line/2||ringInner<line/2)c=[247,245,238];
+    const i=(y*width+x)*4;rgba[i]=Math.max(0,Math.min(255,c[0]));rgba[i+1]=Math.max(0,Math.min(255,c[1]));rgba[i+2]=Math.max(0,Math.min(255,c[2]));rgba[i+3]=255;
+  }
+  return png(width,height,rgba);
+}
 function parseGlb(bytes) {
   if (bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2) throw new Error('Unsupported GLB');
   let offset = 12, json, bin;
@@ -92,18 +126,42 @@ function buildGlb(doc, binary) {
 }
 
 if (!fs.existsSync(leaguePath)) fs.copyFileSync(modelPath, leaguePath);
-const { json, bin } = parseGlb(source);
-if (json.images?.some(image => image.name === 'Dirt_Training_Field_Tex')) {
-  console.log('G4 field texture is already embedded; League Battlefield backup refreshed.');
-  process.exit(0);
+const { json, bin: originalBin } = parseGlb(source);
+const binaryChunks = [originalBin];
+let binaryLength = originalBin.length;
+fs.mkdirSync(floorAssets, { recursive: true });
+const floorSpecs = [
+  { texture:'Battle_Court_Tex', file:'red_court.png', style:null },
+  { texture:'Dirt_Training_Field_Tex', file:'dirt_court.png', style:'dirt' },
+  { texture:'Futuristic_Cyan_Grid_Tex', file:'futuristic_court.png', style:'futuristic' },
+  { texture:'Turf_Court_Tex', file:'grass_court.png', style:'grass' },
+  { texture:'Magma_Cracked_Court_Tex', file:'fire_court.png', style:'fire' },
+];
+const existingImageNames = new Set((json.images||[]).map(image=>image.name));
+const imageByName = new Map((json.images||[]).map((image,index)=>[image.name,index]));
+const sampler = json.textures.find(texture=>texture.source===1)?.sampler ?? 0;
+const imageBytes = image => image?.bufferView===undefined ? null : (()=>{const view=json.bufferViews[image.bufferView],start=view.byteOffset||0;return originalBin.subarray(start,start+view.byteLength)})();
+const embeddedDirt=imageBytes(json.images.find(image=>image.name==='Dirt_Training_Field_Tex'));
+if(!embeddedDirt) {
+  const dirt=makeDirtPng();
+  const aligned=(binaryLength+3)&~3;binaryChunks.push(Buffer.alloc(aligned-binaryLength),dirt);binaryLength=aligned+dirt.length;
+  json.bufferViews.push({buffer:0,byteOffset:aligned,byteLength:dirt.length});
+  json.images.push({name:'Dirt_Training_Field_Tex',bufferView:json.bufferViews.length-1,mimeType:'image/png'});
+  imageByName.set('Dirt_Training_Field_Tex',json.images.length-1);
 }
-const dirt = makeDirtPng();
-const offset = (bin.length + 3) & ~3;
-const binary = Buffer.concat([bin, Buffer.alloc(offset - bin.length), dirt]);
-json.bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: dirt.length });
-json.images.push({ name: 'Dirt_Training_Field_Tex', bufferView: json.bufferViews.length - 1, mimeType: 'image/png' });
-const courtTexture = json.textures.find(texture => texture.source === 1);
-json.textures.push({ name: 'Dirt_Training_Field_Tex', sampler: courtTexture?.sampler ?? 0, source: json.images.length - 1 });
-json.buffers[0].byteLength = binary.length;
-fs.writeFileSync(modelPath, buildGlb(json, binary));
-console.log(`Embedded ${dirt.length.toLocaleString()} byte dirt-field texture; kept the original court in ${leaguePath.pathname}.`);
+const fileBytes = new Map();
+for(const spec of floorSpecs){
+  let bytes;
+  if(spec.style===null)bytes=imageBytes(json.images.find(image=>image.name===spec.texture));
+  else if(spec.style==='dirt')bytes=embeddedDirt||makeDirtPng();
+  else bytes=makeFloorPng(spec.style);
+  if(!bytes)throw new Error(`Missing source image for ${spec.texture}`);
+  fileBytes.set(spec.file,bytes);fs.writeFileSync(new URL(spec.file,floorAssets),bytes);
+  let imageIndex=imageByName.get(spec.texture);
+  if(imageIndex===undefined){const aligned=(binaryLength+3)&~3;binaryChunks.push(Buffer.alloc(aligned-binaryLength),bytes);binaryLength=aligned+bytes.length;json.bufferViews.push({buffer:0,byteOffset:aligned,byteLength:bytes.length});json.images.push({name:spec.texture,bufferView:json.bufferViews.length-1,mimeType:'image/png'});imageIndex=json.images.length-1;imageByName.set(spec.texture,imageIndex)}
+  if(!json.textures.some(texture=>texture.name===spec.texture))json.textures.push({name:spec.texture,sampler,source:imageIndex});
+}
+const binary=Buffer.concat(binaryChunks);
+json.buffers[0].byteLength=binary.length;
+fs.writeFileSync(modelPath,buildGlb(json,binary));
+console.log(`Built ${floorSpecs.length} arena floor textures and embedded them in the G4 GLB. Original league arena backup: ${leaguePath.pathname}.`);
