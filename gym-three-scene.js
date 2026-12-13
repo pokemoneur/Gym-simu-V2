@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g4-arena-floors-20261213-v1';
+import { GymArenaManager, ARENA_SPAWN_POINTS } from './GymArenaLoader.js?v=g4-arena-floors-20261213-v2';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const DECORATION_COSTS = { chair: 250, table: 500, plant: 200, trophy: 750 };
