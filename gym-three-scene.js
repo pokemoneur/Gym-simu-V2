@@ -381,7 +381,7 @@ function buildWorld() {
 
   const camera = new THREE.PerspectiveCamera(ARENA_SPAWN_POINTS.doorwayCamera.fov || 48, 1, 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.24;
