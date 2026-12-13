@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import { ARENA_FLOORS, DEFAULT_ARENA_FLOOR } from './arenaFloors.js?v=g4-arena-floors-20261213-v1';
+import { ARENA_FLOORS, DEFAULT_ARENA_FLOOR } from './arenaFloors.js?v=g4-arena-floors-20261213-v2';
 
 export const ARENA_THEMES = {
   crimson: { trim: 0xdc1c1e, gold: 0xf5c440, led: 0xffd07a },
@@ -194,10 +194,17 @@ export class GymArenaManager {
     const loaded = await loadTexturedArenaGLB(this.glbUrl);
     this.arenaRoot = loaded.root; this.nodes = loaded.nodes; this.materials = Object.fromEntries(loaded.materials.map(material => [material.name, material]));
     this.textures = loaded.textures.filter(Boolean);
-    this.fieldTextures = Object.fromEntries(Object.values(ARENA_FLOORS).map(floor => [
-      floor.id,
-      this.textures.find(texture => texture.name === floor.textureName),
-    ]));
+    this.fieldTextures = Object.fromEntries(await Promise.all(Object.values(ARENA_FLOORS).map(async floor => {
+      let texture = floor.textureName && this.textures.find(item => item.name === floor.textureName);
+      if (!texture && floor.floorTextureUrl) {
+        texture = await new THREE.TextureLoader().loadAsync(floor.floorTextureUrl);
+        texture.name = `External_${floor.id}_Court_Texture`;
+        texture.flipY = false;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.needsUpdate = true;
+      }
+      return [floor.id, texture || null];
+    })));
     for (const name of ['Mat_Trim_Red', 'Mat_Trim_Gold', 'Mat_Warm_LED']) {
       const material = this.materials[name];
       if (material?.color) material.userData.gymBaseColor = material.color.clone();
